@@ -456,7 +456,8 @@ public final class ControlifyActions {
 						.name(Component.translatable(keyMapping.getName()))
 						.description(Component.translatable("controlify.custom_binding.vanilla_description").withStyle(ChatFormatting.GRAY))
 						.category(keyMapping.getCategory().label())
-						.layer(BuiltinActionLayers.IN_GAME));
+						// Mods also read their keys on screens, such as a recipe lookup on the hovered item.
+						.layer(BuiltinActionLayers.IN_GAME, BuiltinActionLayers.ANY_SCREEN));
 				ActionProxyManagerImpl.INSTANCE.proxyKeyMapping(action, keyMapping);
 			} catch (Exception e) {
 				CUtil.LOGGER.error("Failed to automatically register modded action: {}", keyMapping.getName(), e);

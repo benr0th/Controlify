@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.mixins.feature.bind;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.isxander.controlify.impl.action.KeyMappingHandle;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,6 +19,14 @@ public class KeyMappingMixin implements KeyMappingHandle {
 
 	@Shadow
 	private boolean isDown;
+
+	@Shadow
+	protected InputConstants.Key key;
+
+	@Override
+	public InputConstants.Key controlify$boundKey() {
+		return this.key;
+	}
 
 	@Override
 	public void controlify$click() {

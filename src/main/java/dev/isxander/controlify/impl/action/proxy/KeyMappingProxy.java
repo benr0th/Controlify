@@ -8,18 +8,21 @@ package dev.isxander.controlify.impl.action.proxy;
 
 import dev.isxander.controlify.api.action.Action;
 import dev.isxander.controlify.api.action.ActionAccessor;
+import dev.isxander.controlify.api.action.BuiltinActionLayers;
 import dev.isxander.controlify.api.controller.Controller;
 import dev.isxander.controlify.api.utils.event.EventSink;
 import dev.isxander.controlify.impl.Controlify;
 import dev.isxander.controlify.impl.action.KeyMappingHandle;
 import dev.isxander.controlify.impl.action.ActionImpl;
 import dev.isxander.controlify.impl.controller.ControllerImpl;
+import dev.isxander.controlify.impl.utils.MinecraftUtil;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -66,15 +69,23 @@ final class KeyMappingProxy implements EventSink<ControllerImpl> {
 		this.ownedAction = resolvedAction;
 		this.actionResetVersion = resetVersion;
 
+		// Key mappings are not polled while a screen is open, so there the key itself is pressed.
+		// Only for mod key mappings, which are the actions bound on screens.
+		boolean modKeys = resolvedAction.spec().layers().contains(BuiltinActionLayers.ANY_SCREEN);
+		boolean emulateKeys = modKeys && ScreenKeyEmulator.accepts(MinecraftUtil.getScreen());
 		int pulses = 0;
 		while (resolvedAction.pulse().consumePulse()) {
+			if (emulateKeys) {
+				List.copyOf(this.keyMappings.keySet()).forEach(ScreenKeyEmulator::tap);
+				continue;
+			}
 			pulses++;
 			for (KeyMapping keyMapping : this.keyMappings.keySet()) {
 				((KeyMappingHandle) keyMapping).controlify$click();
 			}
 		}
 		long now = System.nanoTime();
-		boolean latchActive = resolvedAction.latch().isLatchActive();
+		boolean latchActive = !emulateKeys && resolvedAction.latch().isLatchActive();
 		// Only a pulse with no latch behind it needs the extra hold; a span's own pulse already
 		// comes with the latch, and extending that would keep the key down after the button is released.
 		if (pulses > 0 && !latchActive) {
@@ -89,6 +100,10 @@ final class KeyMappingProxy implements EventSink<ControllerImpl> {
 				((KeyMappingHandle) entry.getKey()).controlify$setDown(state.isDown());
 			}
 		}
+	}
+
+	List<KeyMapping> keyMappings() {
+		return List.copyOf(this.keyMappings.keySet());
 	}
 
 	void release(ControllerImpl controller) {

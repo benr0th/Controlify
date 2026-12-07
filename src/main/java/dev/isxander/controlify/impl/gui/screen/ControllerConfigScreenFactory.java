@@ -6,6 +6,11 @@
  */
 package dev.isxander.controlify.impl.gui.screen;
 
+import dev.isxander.controlify.api.action.BuiltinActionLayers;
+import dev.isxander.controlify.impl.action.KeyMappingHandle;
+import dev.isxander.controlify.impl.action.proxy.ActionProxyManagerImpl;
+import dev.isxander.controlify.impl.action.proxy.ScreenKeyEmulator;
+import net.minecraft.client.KeyMapping;
 import dev.isxander.controlify.api.action.Action;
 import dev.isxander.controlify.api.contextual.GuideVerbosity;
 import dev.isxander.controlify.api.feedback.FeedbackEffect;
@@ -1269,12 +1274,24 @@ public class ControllerConfigScreenFactory {
 		description.customImage(new BindingInfoImageRenderer(() -> {
 			List<Component> lines = new ArrayList<>();
 			Option<List<ActionBinding>> option = optionRef.get();
+			// On screens these actions press their keyboard key, so the player needs to know which one it is.
+			if (action.spec().layers().contains(BuiltinActionLayers.ANY_SCREEN)) {
+				for (KeyMapping keyMapping : ActionProxyManagerImpl.INSTANCE.keyMappingsFor(action.spec().id())) {
+					boolean pressable = ScreenKeyEmulator.canPress(((KeyMappingHandle) keyMapping).controlify$boundKey());
+					lines.add(Component.translatable(
+							pressable ? "controlify.gui.bind.keyboard_key" : "controlify.gui.bind.keyboard_key.unusable",
+							keyMapping.getTranslatedKeyMessage()
+					).withStyle(pressable ? ChatFormatting.GRAY : ChatFormatting.GOLD));
+				}
+			}
 			if (option != null && !option.pendingValue().equals(action.defaultBindings())) {
-				Component defaults = action.defaultBindings().isEmpty()
-						? fontMapper.getComponentFromInput(fontNamespace, null)
-						: ComponentUtils.formatList(action.defaultBindings(), Component.literal(", "),
-								binding -> fontMapper.getComponentFromBinding(fontNamespace, binding, activator.displayGesture(binding)));
-				lines.add(Component.translatable("controlify.gui.bind.default_bound_to", defaults));
+				if (action.defaultBindings().isEmpty()) {
+					lines.add(Component.translatable("controlify.gui.bind.no_default"));
+				} else {
+					Component defaults = ComponentUtils.formatList(action.defaultBindings(), Component.literal(", "),
+							binding -> fontMapper.getComponentFromBinding(fontNamespace, binding, activator.displayGesture(binding)));
+					lines.add(Component.translatable("controlify.gui.bind.default_bound_to", defaults));
+				}
 			}
 			BindController controllerInstance = bindController.get();
 			if (controllerInstance != null) {

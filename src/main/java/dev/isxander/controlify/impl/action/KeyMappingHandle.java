@@ -6,9 +6,14 @@
  */
 package dev.isxander.controlify.impl.action;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 /// Applies emulated output without changing Minecraft's keyboard toggle policy.
 public interface KeyMappingHandle {
 	void controlify$click();
 
 	void controlify$setDown(boolean down);
+
+	/// The keyboard or mouse input the player has this mapping bound to.
+	InputConstants.Key controlify$boundKey();
 }

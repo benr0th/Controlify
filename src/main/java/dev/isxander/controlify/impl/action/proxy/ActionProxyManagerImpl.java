@@ -19,6 +19,7 @@ import org.jspecify.annotations.NonNull;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -78,6 +79,12 @@ public final class ActionProxyManagerImpl implements ActionProxyManager {
 
 	public boolean isKeyMappingProxy(Identifier actionId) {
 		return this.keyMappingProxies.containsKey(actionId);
+	}
+
+	/// The key mappings the action forwards to; empty if it is not a proxy.
+	public List<KeyMapping> keyMappingsFor(Identifier actionId) {
+		KeyMappingProxy proxy = this.keyMappingProxies.get(actionId);
+		return proxy == null ? List.of() : proxy.keyMappings();
 	}
 
 	public void update(ControllerImpl controller) {
