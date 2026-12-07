@@ -12,6 +12,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -30,6 +31,11 @@ public record RadialIcon(Content content, @Nullable Component overlay) {
 
 	public static RadialIcon model(Identifier model) {
 		return model(model, false);
+	}
+
+	/// An icon that draws a real item stack, exactly as an inventory slot would.
+	public static RadialIcon stack(ItemStack stack) {
+		return new RadialIcon(new Stack(stack.copyWithCount(1)), null);
 	}
 
 	public static RadialIcon texture(Identifier texture) {
@@ -56,7 +62,7 @@ public record RadialIcon(Content content, @Nullable Component overlay) {
 		};
 	}
 
-	public sealed interface Content permits Empty, Model, Texture {
+	public sealed interface Content permits Empty, Model, Stack, Texture {
 	}
 
 	public record Empty() implements Content {
@@ -68,6 +74,12 @@ public record RadialIcon(Content content, @Nullable Component overlay) {
 				Codec.BOOL.optionalFieldOf("enchant_glint", false).forGetter(Model::enchantGlint)
 		).apply(instance, Model::new))
 				.withAlternative(Identifier.CODEC.xmap(id -> new Model(id, false), Model::id));
+	}
+
+	/// A real item stack. A mod's item model may read the stack it is drawn for, and can crash
+	/// when handed its model on some other item, so an item's icon keeps the stack itself.
+	/// Not serializable: it only exists for icons made at runtime.
+	public record Stack(ItemStack stack) implements Content {
 	}
 
 	public record Texture(Identifier id) implements Content {

@@ -16,7 +16,6 @@ import dev.isxander.controlify.impl.utils.CUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.player.inventory.Hotbar;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -175,8 +174,7 @@ public final class RadialItems {
 	}
 
 	private static RadialIcon getIconForItem(ItemStack stack) {
-		Identifier model = stack.get(DataComponents.ITEM_MODEL);
-		return model != null ? RadialIcon.model(model) : RadialIcon.EMPTY;
+		return stack.isEmpty() ? RadialIcon.EMPTY : RadialIcon.stack(stack);
 	}
 
 	private static RadialMenuScreen.RadialItem getItemForAction(Identifier id, ControllerImpl controller) {

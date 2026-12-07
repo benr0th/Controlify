@@ -22,6 +22,7 @@ public final class RadialIconExtractor {
 		switch (icon.content()) {
 			case RadialIcon.Empty _ -> {}
 			case RadialIcon.Model(Identifier model, boolean enchantGlint) -> extractModel(graphics, model, enchantGlint, x, y);
+			case RadialIcon.Stack(ItemStack stack) -> graphics.item(stack, x, y);
 			case RadialIcon.Texture(Identifier texture) -> extractTexture(graphics, texture, x, y);
 		}
 
