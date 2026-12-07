@@ -166,12 +166,14 @@ class ActionDispatcherTest {
 		this.dispatcher.setCurrentContexts(List.of(BASE));
 
 		this.physical(1, LB, true);
-		assertTrue(aim.state().isLatchActive());
+		// LB may be starting the chord, so its own actions do not see it yet.
+		assertFalse(aim.state().isLatchActive());
 		this.physical(2, A, true);
 
 		assertTrue(chord.state().consumeAllPulses());
 		assertFalse(jump.state().consumeAllPulses());
 		assertFalse(aim.state().isLatchActive());
+		assertFalse(aim.state().consumeAllPulses());
 
 		this.physical(3, A, false);
 		this.physical(4, LB, false);
@@ -180,6 +182,57 @@ class ActionDispatcherTest {
 		// Claims end with the chord, so the buttons work alone again.
 		this.physical(5, A, true);
 		assertTrue(jump.state().consumeAllPulses());
+	}
+
+	@Test
+	void chordModifierPressedAloneFiresOnRelease() {
+		action("chord", BASE, LB_A, PulseLeafConfig.DEFAULT);
+		ActionImpl nextSlot = action("next_slot", BASE, LB_SINGLE, PulseLeafConfig.DEFAULT);
+		ActionImpl aim = action("aim", BASE, LB_SINGLE, SpanLeafConfig.DEFAULT);
+		ActionImpl tap = action("tap", BASE, LB_SINGLE, TAP_PULSE);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		this.physical(0, LB, true);
+		assertFalse(nextSlot.state().consumeAllPulses());
+		assertFalse(aim.state().isLatchActive());
+
+		this.physical(50_000_000L, LB, false);
+		assertTrue(nextSlot.state().consumePulse());
+		// Exactly one press was replayed.
+		assertFalse(nextSlot.state().consumePulse());
+		assertTrue(aim.state().consumeAllPulses());
+		assertFalse(aim.state().isLatchActive());
+		assertTrue(tap.state().consumeAllPulses());
+	}
+
+	@Test
+	void chordModifierIsOnlyWithheldWhereTheChordIsReachable() {
+		action("chord", BLOCKING, LB_A, PulseLeafConfig.DEFAULT);
+		ActionImpl aim = action("aim", BASE, LB_SINGLE, SpanLeafConfig.DEFAULT);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		this.physical(1, LB, true);
+
+		assertTrue(aim.state().isLatchActive());
+	}
+
+	@Test
+	void chordModifierStaysHiddenForRepeatedChords() {
+		ActionImpl chord = action("chord", BASE, LB_A, PulseLeafConfig.DEFAULT);
+		ActionImpl nextSlot = action("next_slot", BASE, LB_SINGLE, PulseLeafConfig.DEFAULT);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		// LB stays held while A is pressed twice; LB's own action must never fire.
+		this.physical(1, LB, true);
+		this.physical(2, A, true);
+		this.physical(3, A, false);
+		this.physical(4, A, true);
+		this.physical(5, A, false);
+		this.physical(6, LB, false);
+
+		assertTrue(chord.state().consumePulse());
+		assertTrue(chord.state().consumePulse());
+		assertFalse(nextSlot.state().consumeAllPulses());
 	}
 
 	@Test

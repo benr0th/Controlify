@@ -31,8 +31,8 @@ public final class BindingConflicts {
 	public enum Kind {
 		/// Both bindings fire on the same press, in a context they share.
 		CONFLICT,
-		/// The binding's button is a modifier of another action's chord, and the binding
-		/// fires before the chord can claim it.
+		/// The binding's button is a modifier of another action's chord, and the binding would
+		/// fire while held. The dispatcher withholds it until release, so it responds late.
 		MODIFIER_LEAK,
 		/// Another action in a higher overlay context takes this input from this binding while that context is active.
 		/// A context that is hidden outright, by a blocking context, is not shadowed: none of its bindings compete.

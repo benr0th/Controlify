@@ -29,6 +29,11 @@ import java.util.*;
 /// The first of those that reaches an action claims its physical buttons until it is released:
 /// less specific inputs using a claimed button are suppressed, and presses already holding one,
 /// such as the modifier's own single press, are cancelled.
+///
+/// A button that is a modifier of a reachable chord cannot know on press whether it is being used
+/// alone or to start that chord. Its single press is therefore withheld, along with everything that
+/// follows it, until the button is released: if a chord claimed it in the meantime it is dropped
+/// without its actions ever seeing it, otherwise the whole press is replayed on release.
 public class ActionDispatcher implements EventSink<LogicalSignal> {
 	// use a sorted set to have deterministic ordering
 	private final Set<ActionImpl> allActions = new TreeSet<>();
@@ -49,6 +54,10 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 	private final Map<LogicalInput, Set<ActionImpl>> tapOwners = new HashMap<>();
 	/// Physical input -> the chord that claimed it.
 	private final Map<Identifier, LogicalInput> claims = new HashMap<>();
+	/// Physical inputs that are a modifier of a chord in the current dispatch table.
+	private Set<Identifier> chordModifiers = Set.of();
+	/// Single input of a held chord modifier -> its signals so far, withheld until it is released.
+	private final Map<LogicalInput, List<LogicalSignal.InputSignal>> deferred = new HashMap<>();
 	private final Map<LogicalInput, LogicalSignal.AxisMoved> continuousInputs = new HashMap<>();
 	private long lastSignalNanos;
 
@@ -78,9 +87,11 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.allActions.clear();
 		this.bindings.clear();
 		this.claims.clear();
+		this.deferred.clear();
 		this.pressOwners.clear();
 		this.tapOwners.clear();
 		this.dispatch = Map.of();
+		this.chordModifiers = Set.of();
 		this.dispatchDirty = true;
 	}
 
@@ -105,6 +116,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.pressOwners.clear();
 		this.tapOwners.clear();
 		this.claims.clear();
+		this.deferred.clear();
 		this.allActions.forEach(ActionImpl::reset);
 	}
 
@@ -113,6 +125,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.pressOwners.clear();
 		this.tapOwners.clear();
 		this.claims.clear();
+		this.deferred.clear();
 		this.allActions.forEach(ActionImpl::reset);
 		this.rebuildDispatchIfDirty();
 		this.dispatch.forEach((input, actions) -> actions.forEach(action -> this.restoreContinuousState(action, input)));
@@ -163,6 +176,13 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 			this.claim(input);
 		}
 		this.pressOwners.put(input, new TreeSet<>(targets));
+		if (input instanceof LogicalInput.Single(Identifier button) && this.chordModifiers.contains(button)) {
+			// This may be the start of a chord, so the actions must not see it yet.
+			List<LogicalSignal.InputSignal> withheld = new ArrayList<>();
+			withheld.add(press);
+			this.deferred.put(input, withheld);
+			return;
+		}
 		this.deliver(press, targets);
 	}
 
@@ -186,6 +206,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 				.filter(other -> other.physicalInputs().stream().anyMatch(physical::contains))
 				.toList();
 		for (LogicalInput other : overlapping) {
+			this.deferred.remove(other);
 			for (ActionImpl owner : this.pressOwners.remove(other)) {
 				owner.activator().onSignal(new LogicalSignal.Cancelled(this.lastSignalNanos, other), owner.state());
 			}
@@ -207,6 +228,18 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		}
 
 		Set<ActionImpl> owners = this.pressOwners.get(input);
+		List<LogicalSignal.InputSignal> withheld = this.deferred.get(input);
+		if (withheld != null) {
+			if (!(gesture instanceof LogicalSignal.ButtonRelease)) {
+				withheld.add(gesture);
+				return;
+			}
+			// Released without forming a chord, so it was a press of the button alone after all.
+			this.deferred.remove(input);
+			if (owners != null) {
+				withheld.forEach(signal -> this.deliver(signal, owners));
+			}
+		}
 		if (owners != null) {
 			this.deliver(gesture, owners);
 		}
@@ -237,6 +270,13 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		Map<LogicalInput, Set<ActionImpl>> previous = this.dispatch;
 		Map<LogicalInput, Set<ActionImpl>> next = resolveDispatch(this.currentContexts, this.bindings);
 		this.dispatch = next;
+		Set<Identifier> modifiers = new HashSet<>();
+		next.forEach((input, actions) -> {
+			if (input instanceof LogicalInput.ModifiedChord chord && !actions.isEmpty()) {
+				modifiers.addAll(chord.modifiers());
+			}
+		});
+		this.chordModifiers = modifiers;
 
 		// Actions that stopped receiving an input must not be left holding it.
 		previous.forEach((input, actions) -> {
@@ -248,6 +288,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 			}
 		});
 		this.pressOwners.values().removeIf(owners -> owners.isEmpty());
+		this.deferred.keySet().retainAll(this.pressOwners.keySet());
 		this.tapOwners.entrySet().removeIf(entry -> {
 			entry.getValue().retainAll(next.getOrDefault(entry.getKey(), Set.of()));
 			return entry.getValue().isEmpty();

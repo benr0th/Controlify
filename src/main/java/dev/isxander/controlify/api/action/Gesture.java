@@ -50,8 +50,8 @@ public enum Gesture implements StringRepresentable {
 		return this.outcomes;
 	}
 
-	/// Whether this gesture can fire while the input is still held, before anything later
-	/// can cancel it. Such gestures still fire when their button is used as a chord modifier.
+	/// Whether this gesture can fire while the input is still held. When its button is also a
+	/// chord modifier the press is withheld until release, so such gestures fire late.
 	public boolean firesBeforeRelease() {
 		return this.firesBeforeRelease;
 	}

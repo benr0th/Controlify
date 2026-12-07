@@ -292,7 +292,7 @@
   "controlify.gui.bind.gesture_hint": "Right-click a binding, or select it and press %s, to change the gesture that triggers it.",
   "controlify.gui.bind.binding": "Binding %s: %s",
   "controlify.gui.bind.conflict.conflict": "Also triggers %s (%s)",
-  "controlify.gui.bind.conflict.modifier_leak": "Still triggers when used as a modifier for %s (%s)",
+  "controlify.gui.bind.conflict.modifier_leak": "Only triggers once released, because this button is a modifier for %s (%s)",
   "controlify.gui.bind.conflict.shadowed": "Overridden by %s (%s) while that is available",
   "controlify.gui.bind.conflict.redundant": "Same as binding %s",
   "controlify.gesture.press": "(Press)",
