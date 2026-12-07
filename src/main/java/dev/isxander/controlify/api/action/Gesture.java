@@ -19,6 +19,8 @@ public enum Gesture implements StringRepresentable {
 	PRESS("press", Kind.INSTANT, Outcome.ALL, true),
 	RELEASE("release", Kind.INSTANT, Outcome.ALL, false),
 	TAP("tap", Kind.INSTANT, EnumSet.of(Outcome.TAP), false),
+	/// A second tap soon after the first. Each of the two taps still fires {@link #TAP}.
+	DOUBLE_TAP("double_tap", Kind.INSTANT, EnumSet.of(Outcome.TAP), false),
 	LONG_PRESS("long_press", Kind.INSTANT, EnumSet.of(Outcome.LONG), true),
 	/// A release with no GUI navigation since the press.
 	GUI_PRESS("gui_press", Kind.INSTANT, Outcome.ALL, false),

@@ -236,6 +236,53 @@ class ActionDispatcherTest {
 	}
 
 	@Test
+	void peekingAtAChordModifierDoesNotFireIt() {
+		action("chord", BASE, LB_A, PulseLeafConfig.DEFAULT);
+		ActionImpl nextSlot = action("next_slot", BASE, LB_SINGLE, PulseLeafConfig.DEFAULT);
+		ActionImpl release = action("release", BASE, LB_SINGLE, RELEASE_PULSE);
+		ActionImpl tap = action("tap", BASE, LB_SINGLE, TAP_PULSE);
+		this.dispatcher.setChordPeekDelay(() -> 250_000_000L);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		this.physical(0, LB, true);
+		this.frame(100_000_000L);
+		assertFalse(this.dispatcher.isChordPeekActive());
+		this.frame(300_000_000L);
+		assertTrue(this.dispatcher.isChordPeekActive());
+
+		this.physical(310_000_000L, LB, false);
+		assertFalse(nextSlot.state().consumeAllPulses());
+		assertFalse(release.state().consumeAllPulses());
+		assertFalse(tap.state().consumeAllPulses());
+		assertFalse(this.dispatcher.isChordPeekActive());
+
+		// A quick press of the same button still fires on release.
+		this.physical(400_000_000L, LB, true);
+		this.physical(450_000_000L, LB, false);
+		assertTrue(nextSlot.state().consumeAllPulses());
+		assertTrue(tap.state().consumeAllPulses());
+	}
+
+	@Test
+	void doubleTapReachesTheActionsThatOwnedTheSecondTap() {
+		ActionImpl doubleTap = action("double_tap", BASE, SOUTH, new PulseLeafConfig(Gesture.DOUBLE_TAP, false));
+		ActionImpl tap = action("tap", BASE, SOUTH, TAP_PULSE);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		this.physical(0, A, true);
+		this.physical(50_000_000L, A, false);
+		assertFalse(doubleTap.state().consumeAllPulses());
+
+		this.physical(100_000_000L, A, true);
+		this.physical(150_000_000L, A, false);
+		assertTrue(doubleTap.state().consumePulse());
+		assertFalse(doubleTap.state().consumePulse());
+		// Each of the two taps is still a tap.
+		assertTrue(tap.state().consumePulse());
+		assertTrue(tap.state().consumePulse());
+	}
+
+	@Test
 	void chordHintsListWhatTheHeldModifierCanComplete() {
 		ActionImpl one = action("one", BASE, LB_A, PulseLeafConfig.DEFAULT);
 		ActionImpl two = action("two", BASE, LB_RB_A, PulseLeafConfig.DEFAULT);

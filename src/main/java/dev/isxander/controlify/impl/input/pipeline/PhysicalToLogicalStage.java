@@ -37,7 +37,8 @@ import java.util.function.Supplier;
 /// and follows the same gesture lifecycle as a single button.
 ///
 /// Button gestures use event timestamps, with holds emitted once on a tick.
-/// A tap is emitted immediately after the release if the press was short enough and not held.
+/// A tap is emitted immediately after the release if the press was short enough and not held,
+/// followed by a double tap if it came soon enough after the previous tap.
 /// Call {@link #onGuiNavigate()} when GUI navigation consumes a pending press.
 /// Sensor integration is delegated to {@link SensorAccumulatorStage}, and gyro look processing to {@link MotionStage}.
 public class PhysicalToLogicalStage implements EventStage<PhysicalSignal, LogicalSignal> {
@@ -51,6 +52,8 @@ public class PhysicalToLogicalStage implements EventStage<PhysicalSignal, Logica
 	private final LinkedHashSet<Identifier> pressedButtons = new LinkedHashSet<>();
 	private final Map<LogicalInput, ButtonState> activeButtons = new LinkedHashMap<>();
 	private final Map<Identifier, Float> axisValues = new HashMap<>();
+	/// Logical input -> when its last tap ended, while that tap could still become a double tap.
+	private final Map<LogicalInput, Long> lastTaps = new HashMap<>();
 
 	public PhysicalToLogicalStage(SensorAccumulatorStage sensorAccumulatorStage) {
 		this(sensorAccumulatorStage, GestureTimings.DEFAULT);
@@ -85,6 +88,7 @@ public class PhysicalToLogicalStage implements EventStage<PhysicalSignal, Logica
 		this.pressedButtons.clear();
 		this.activeButtons.clear();
 		this.axisValues.clear();
+		this.lastTaps.clear();
 	}
 
 	/// Cancels GUI presses for buttons already held; subsequent presses remain eligible.
@@ -166,8 +170,14 @@ public class PhysicalToLogicalStage implements EventStage<PhysicalSignal, Logica
 		long duration = time - state.pressedAt;
 		boolean isTap = !state.held && duration >= 0 && duration <= this.timings.tapMaxNanos();
 		downstream.accept(new LogicalSignal.ButtonRelease(time, input));
+		Long previousTap = this.lastTaps.remove(input);
 		if (isTap) {
 			downstream.accept(new LogicalSignal.Tapped(time, input));
+			if (previousTap != null && time - previousTap <= this.timings.doubleTapGapNanos()) {
+				downstream.accept(new LogicalSignal.DoubleTapped(time, input));
+			} else {
+				this.lastTaps.put(input, time);
+			}
 		}
 		if (state.guiPressEligible && duration >= 0) {
 			downstream.accept(new LogicalSignal.GuiPress(time, input));

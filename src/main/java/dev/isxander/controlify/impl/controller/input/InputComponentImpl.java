@@ -85,6 +85,11 @@ public class InputComponentImpl extends ControllerComponent implements InputComp
 			return GestureTimings.ofMillis(gestures.tapMaxMs, gestures.longPressMs);
 		});
 
+		// A peek is only possible while the overlay that answers it is shown.
+		this.actionDispatcher.setChordPeekDelay(() -> controller.settings().generic.guide.showChordOverlay
+				? ActionDispatcher.CHORD_PEEK_DELAY_NANOS
+				: Long.MAX_VALUE);
+
 		this.reloadActions();
 		this.actionDispatcherSub = this.inputPipeline.sourceLogicalSignals().subscribe(signal -> {
 			this.actionDispatcher.accept(signal);

@@ -90,6 +90,55 @@ class PhysicalToLogicalStageTest {
 		assertEquals(2, count(output, LogicalSignal.Tapped.class));
 	}
 
+	@Test
+	void secondQuickTapIsADoubleTap() {
+		var stage = new PhysicalToLogicalStage(new SensorAccumulatorStage());
+		List<LogicalSignal> output = new ArrayList<>();
+		this.tap(stage, output, 0);
+		assertEquals(0, count(output, LogicalSignal.DoubleTapped.class));
+
+		output.clear();
+		this.tap(stage, output, 150);
+		assertEquals(List.of(LogicalSignal.ButtonPress.class, LogicalSignal.ButtonRelease.class, LogicalSignal.Tapped.class,
+						LogicalSignal.DoubleTapped.class, LogicalSignal.GuiPress.class),
+				output.stream().map(Object::getClass).toList());
+
+		// A third tap starts over rather than pairing with the second.
+		output.clear();
+		this.tap(stage, output, 300);
+		assertEquals(0, count(output, LogicalSignal.DoubleTapped.class));
+	}
+
+	@Test
+	void slowSecondTapIsNotADoubleTap() {
+		var stage = new PhysicalToLogicalStage(new SensorAccumulatorStage());
+		List<LogicalSignal> output = new ArrayList<>();
+		this.tap(stage, output, 0);
+		// The default gap is twice the 200ms tap duration, measured between the ends of the taps.
+		this.tap(stage, output, 500);
+
+		assertEquals(2, count(output, LogicalSignal.Tapped.class));
+		assertEquals(0, count(output, LogicalSignal.DoubleTapped.class));
+	}
+
+	@Test
+	void aLongPressBetweenTapsBreaksTheDoubleTap() {
+		var stage = new PhysicalToLogicalStage(new SensorAccumulatorStage());
+		List<LogicalSignal> output = new ArrayList<>();
+		this.tap(stage, output, 0);
+		stage.onEvent(new PhysicalInputSignal.ButtonChanged(ms(120), A, true), output::add);
+		stage.onEvent(new PhysicalInputSignal.ButtonChanged(ms(400), A, false), output::add);
+		this.tap(stage, output, 420);
+
+		assertEquals(0, count(output, LogicalSignal.DoubleTapped.class));
+	}
+
+	/// Presses A at the given time and releases it 100ms later.
+	private void tap(PhysicalToLogicalStage stage, List<LogicalSignal> output, long atMs) {
+		stage.onEvent(new PhysicalInputSignal.ButtonChanged(ms(atMs), A, true), output::add);
+		stage.onEvent(new PhysicalInputSignal.ButtonChanged(ms(atMs + 100), A, false), output::add);
+	}
+
 
 	private static long ms(long millis) {
 		return millis * 1_000_000L;

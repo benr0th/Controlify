@@ -25,10 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /// Lists the chords the held modifier buttons can complete, so they do not have to be memorised.
-/// Shown in game and over screens, after the modifier has been held for a moment.
+/// Shown in game and over screens once the dispatcher counts the hold as a peek, which is also when
+/// releasing the modifier stops triggering its own actions.
 public final class ChordOverlay {
-	/// Long enough that a chord pressed from memory never flashes the list.
-	private static final long SHOW_DELAY_NANOS = 250_000_000L;
 	/// Actions named per chord before the rest are summarised.
 	private static final int MAX_NAMES = 2;
 	private static final int MARGIN = 6;
@@ -38,7 +37,6 @@ public final class ChordOverlay {
 	private static final int BACKGROUND = 0xB0000000;
 
 	private final Minecraft minecraft;
-	private long heldSinceNanos = -1L;
 
 	public ChordOverlay(Minecraft minecraft) {
 		this.minecraft = minecraft;
@@ -58,20 +56,10 @@ public final class ChordOverlay {
 
 	public void extractRenderState(GuiGraphicsExtractor graphics, ControllerImpl controller) {
 		ActionDispatcher dispatcher = controller.input().actionDispatcher();
-		List<ActionDispatcher.ChordHint> hints = controller.settings().generic.guide.showChordOverlay
-				? dispatcher.chordHints()
-				: List.of();
-		if (hints.isEmpty()) {
-			this.heldSinceNanos = -1L;
+		if (!dispatcher.isChordPeekActive()) {
 			return;
 		}
-		long now = System.nanoTime();
-		if (this.heldSinceNanos == -1L) {
-			this.heldSinceNanos = now;
-		}
-		if (now - this.heldSinceNanos < SHOW_DELAY_NANOS) {
-			return;
-		}
+		List<ActionDispatcher.ChordHint> hints = dispatcher.chordHints();
 
 		Font font = this.minecraft.font;
 		Identifier glyphs = controller.info().type().id();

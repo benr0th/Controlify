@@ -31,6 +31,10 @@ public sealed interface LogicalSignal {
 	/// When a button is pressed and released quickly without being held. Emitted right after the release.
 	record Tapped(long timeNanos, LogicalInput input) implements InputSignal {}
 
+	/// When a button is tapped for the second time shortly after a first tap. Emitted right after that tap's {@link Tapped}.
+	/// A third tap starts over, so three quick taps are one double tap, not two.
+	record DoubleTapped(long timeNanos, LogicalInput input) implements InputSignal {}
+
 	/// When a button is pressed and released, where no GUI navigation happened in between
 	record GuiPress(long timeNanos, LogicalInput input) implements InputSignal {}
 

@@ -18,6 +18,12 @@ public record GestureTimings(long tapMaxNanos, long longPressNanos) {
 		}
 	}
 
+	/// The longest time between the ends of two taps for them to count as a double tap.
+	/// Tied to the tap duration so there is one setting for how quick a tap has to be.
+	public long doubleTapGapNanos() {
+		return 2 * this.tapMaxNanos;
+	}
+
 	/// Raises the hold duration above the tap duration if needed, so unvalidated settings never throw.
 	public static GestureTimings ofMillis(int tapMaxMs, int longPressMs) {
 		int tapMax = Math.max(0, tapMaxMs);

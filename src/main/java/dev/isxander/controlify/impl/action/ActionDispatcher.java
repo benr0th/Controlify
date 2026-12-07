@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
+import java.util.function.LongSupplier;
 
 /// Routes logical signals to actions through the stack of active layers.
 ///
@@ -34,7 +35,14 @@ import java.util.*;
 /// alone or to start that chord. Its single press is therefore withheld, along with everything that
 /// follows it, until the button is released: if a chord claimed it in the meantime it is dropped
 /// without its actions ever seeing it, otherwise the whole press is replayed on release.
+///
+/// Holding such a button for {@link #setChordPeekDelay the peek delay} without completing a chord is a
+/// peek at what it can do, which the chord overlay answers. Releasing it then drops the press as well.
 public class ActionDispatcher implements EventSink<LogicalSignal> {
+	/// How long a chord modifier is held before the chord overlay appears.
+	/// Long enough that a chord pressed from memory never flashes it.
+	public static final long CHORD_PEEK_DELAY_NANOS = 250_000_000L;
+
 	// use a sorted set to have deterministic ordering
 	private final Set<ActionImpl> allActions = new TreeSet<>();
 
@@ -58,8 +66,9 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 	private Set<Identifier> chordModifiers = Set.of();
 	/// Single input of a held chord modifier -> its signals so far, withheld until it is released.
 	private final Map<LogicalInput, List<LogicalSignal.InputSignal>> deferred = new HashMap<>();
-	/// Held physical buttons that are a modifier of a reachable chord, in press order.
-	private final Set<Identifier> heldChordModifiers = new LinkedHashSet<>();
+	/// Held physical buttons that are a modifier of a reachable chord -> when each was pressed, in press order.
+	private final Map<Identifier, Long> heldChordModifiers = new LinkedHashMap<>();
+	private LongSupplier chordPeekDelayNanos = () -> Long.MAX_VALUE;
 	private final Map<LogicalInput, LogicalSignal.AxisMoved> continuousInputs = new HashMap<>();
 	private long lastSignalNanos;
 
@@ -173,7 +182,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 	private void processPress(LogicalSignal.ButtonPress press) {
 		LogicalInput input = press.input();
 		if (input instanceof LogicalInput.Single(Identifier button) && this.chordModifiers.contains(button)) {
-			this.heldChordModifiers.add(button);
+			this.heldChordModifiers.putIfAbsent(button, press.timeNanos());
 		}
 		Set<ActionImpl> targets = this.dispatch.getOrDefault(input, Set.of());
 		if (targets.isEmpty() || this.isClaimedByOther(input)) {
@@ -208,7 +217,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		Map<Identifier, ChordHint> byTrigger = new TreeMap<>();
 		this.dispatch.forEach((input, actions) -> {
 			if (input instanceof LogicalInput.ModifiedChord chord && !actions.isEmpty()
-					&& this.heldChordModifiers.containsAll(chord.modifiers())) {
+					&& this.heldChordModifiers.keySet().containsAll(chord.modifiers())) {
 				byTrigger.merge(chord.trigger(), new ChordHint(chord, List.copyOf(actions)), (current, candidate) ->
 						candidate.chord().modifiers().size() > current.chord().modifiers().size() ? candidate : current);
 			}
@@ -218,7 +227,24 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 
 	/// The chord modifier buttons currently held, in the order they were pressed.
 	public List<Identifier> heldChordModifiers() {
-		return List.copyOf(this.heldChordModifiers);
+		return List.copyOf(this.heldChordModifiers.keySet());
+	}
+
+	/// Sets how long a chord modifier must be held, with a chord available, before it counts as a peek.
+	/// Peeking is off until this is set; {@link Long#MAX_VALUE} turns it off again.
+	public void setChordPeekDelay(LongSupplier delayNanos) {
+		this.chordPeekDelayNanos = Objects.requireNonNull(delayNanos);
+	}
+
+	/// Whether a chord modifier has been held long enough to be a peek: the chord overlay shows,
+	/// and releasing the modifier without completing a chord no longer triggers its own actions.
+	public boolean isChordPeekActive() {
+		if (this.heldChordModifiers.isEmpty()) {
+			return false;
+		}
+		long heldSince = this.heldChordModifiers.values().iterator().next();
+		return this.lastSignalNanos - heldSince >= this.chordPeekDelayNanos.getAsLong()
+				&& !this.chordHints().isEmpty();
 	}
 
 	private boolean isClaimedByOther(LogicalInput input) {
@@ -251,9 +277,10 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 	/// Release, tap, hold and GUI press only reach the actions that saw the press.
 	private void processGesture(LogicalSignal.InputSignal gesture) {
 		LogicalInput input = gesture.input();
-		if (gesture instanceof LogicalSignal.Tapped || gesture instanceof LogicalSignal.GuiPress) {
+		if (gesture instanceof LogicalSignal.Tapped || gesture instanceof LogicalSignal.DoubleTapped
+				|| gesture instanceof LogicalSignal.GuiPress) {
 			// Taps and GUI presses arrive right after the release, which has already moved the press
-			// owners to tapOwners. Both may follow the same release, so neither consumes the entry;
+			// owners to tapOwners. Several may follow the same release, so none consumes the entry;
 			// the next release of this input replaces it.
 			Set<ActionImpl> owners = this.tapOwners.get(input);
 			if (owners != null) {
@@ -269,8 +296,20 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 				withheld.add(gesture);
 				return;
 			}
-			// Released without forming a chord, so it was a press of the button alone after all.
 			this.deferred.remove(input);
+			if (this.isChordPeekActive()) {
+				// The player was reading the overlay, not pressing this button for its own sake.
+				if (owners != null) {
+					owners.forEach(owner -> owner.activator().onSignal(new LogicalSignal.Cancelled(this.lastSignalNanos, input), owner.state()));
+				}
+				this.pressOwners.remove(input);
+				this.tapOwners.remove(input);
+				if (input instanceof LogicalInput.Single(Identifier button)) {
+					this.heldChordModifiers.remove(button);
+				}
+				return;
+			}
+			// Released without forming a chord, so it was a press of the button alone after all.
 			if (owners != null) {
 				withheld.forEach(signal -> this.deliver(signal, owners));
 			}

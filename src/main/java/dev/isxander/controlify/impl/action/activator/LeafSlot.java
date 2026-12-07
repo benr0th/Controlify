@@ -129,6 +129,7 @@ public final class LeafSlot implements Activator {
 				case PRESS -> signal instanceof LogicalSignal.ButtonPress;
 				case RELEASE -> signal instanceof LogicalSignal.ButtonRelease;
 				case TAP -> signal instanceof LogicalSignal.Tapped;
+				case DOUBLE_TAP -> signal instanceof LogicalSignal.DoubleTapped;
 				case LONG_PRESS -> signal instanceof LogicalSignal.LongPressed;
 				case GUI_PRESS -> signal instanceof LogicalSignal.GuiPress;
 				case HOLD, LONG_HOLD -> false;

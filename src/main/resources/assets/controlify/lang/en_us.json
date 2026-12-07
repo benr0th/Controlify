@@ -300,6 +300,7 @@
   "controlify.gesture.press": "(Press)",
   "controlify.gesture.release": "(Release)",
   "controlify.gesture.tap": "(Tap)",
+  "controlify.gesture.double_tap": "(Double Tap)",
   "controlify.gesture.long_press": "(Long Press)",
   "controlify.gesture.gui_press": "(Click)",
   "controlify.gesture.hold": "(Hold)",
