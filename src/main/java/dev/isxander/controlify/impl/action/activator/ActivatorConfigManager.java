@@ -34,9 +34,10 @@ public class ActivatorConfigManager implements SimpleControlifyReloadListener<Ma
 
 	private static final ActivatorConfig<?> FALLBACK =
 			new CompoundActivator.Config(List.of());
-	/// Mod key mappings are usually pressed, but players may move them to a hold to share a button.
+	/// Mod key mappings are usually pressed, but players may move them to a long hold, or to a tap
+	/// or double tap that clicks the key, to share a button.
 	private static final ActivatorConfig<?> PROXY_ACTIVATOR =
-			new SpanLeafConfig(Gesture.HOLD, true, true);
+			new SpanLeafConfig(Gesture.HOLD, true, true, true);
 
 	private volatile Map<Identifier, ActivatorConfig<?>> configsByAction = Map.of();
 

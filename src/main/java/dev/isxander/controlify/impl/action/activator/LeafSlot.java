@@ -55,6 +55,12 @@ public final class LeafSlot implements Activator {
 				}
 			}
 			case SPAN -> {
+				// Bindings moved to an instant gesture click instead of holding.
+				for (Instance instance : this.instances) {
+					for (; instance.pulses > 0; instance.pulses--) {
+						acc.firePulse();
+					}
+				}
 				boolean active = this.instances.stream().anyMatch(instance -> instance.active);
 				if (active != this.mergedActive) {
 					this.mergedActive = active;
@@ -112,6 +118,8 @@ public final class LeafSlot implements Activator {
 					} else if (this.gesture == Gesture.HOLD && signal instanceof LogicalSignal.ButtonPress
 							|| this.gesture == Gesture.LONG_HOLD && signal instanceof LogicalSignal.LongPressed) {
 						this.active = true;
+					} else if (firesOn(this.gesture, signal)) {
+						this.pulses++;
 					}
 				}
 				case CONTINUOUS -> {

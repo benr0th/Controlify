@@ -104,7 +104,7 @@ public class BindController implements Controller<List<ActionBinding>> {
 		return this.editableLeaf.isPresent() && this.slot(slot).isPresent();
 	}
 
-	/// Steps through every gesture of the editable leaf's kind, starting from the one in effect.
+	/// Steps through every gesture the editable leaf accepts, starting from the one in effect.
 	/// Choosing the leaf's own gesture stores no override.
 	public void cycleGesture(int slot) {
 		if (!this.canEditGesture(slot)) {
@@ -113,7 +113,7 @@ public class BindController implements Controller<List<ActionBinding>> {
 		LeafConfig leaf = this.editableLeaf.get();
 		Gesture defaultGesture = leaf.gesture().orElseThrow();
 		List<Gesture> choices = Arrays.stream(Gesture.values())
-				.filter(gesture -> gesture.kind() == defaultGesture.kind())
+				.filter(leaf::accepts)
 				// GUI press is tied to GUI navigation, which only GUI actions have.
 				.filter(gesture -> gesture != Gesture.GUI_PRESS || gesture == defaultGesture)
 				.toList();

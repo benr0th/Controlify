@@ -19,14 +19,19 @@ public interface LeafConfig extends ActivatorConfig<LeafSlot> {
 	/// The gesture used unless a binding overrides it; empty for continuous leaves.
 	Optional<Gesture> gesture();
 
-	/// Whether a binding may override {@link #gesture()} with another of the same kind.
+	/// Whether a binding may override {@link #gesture()} with another that {@link #accepts}.
 	boolean editable();
+
+	/// Whether a binding may use this gesture in place of {@link #gesture()}.
+	/// By default only gestures of the same kind, so a latch never loses its span.
+	default boolean accepts(Gesture gesture) {
+		return this.editable() && this.gesture().isPresent() && gesture.kind() == this.gesture().get().kind();
+	}
 
 	/// The gesture this leaf uses for the given binding.
 	default Optional<Gesture> gestureFor(ActionBinding binding) {
 		Optional<Gesture> override = binding.gesture();
-		if (this.editable() && override.isPresent() && this.gesture().isPresent()
-				&& override.get().kind() == this.gesture().get().kind()) {
+		if (override.isPresent() && this.accepts(override.get())) {
 			return override;
 		}
 		return this.gesture();

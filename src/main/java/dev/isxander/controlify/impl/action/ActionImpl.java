@@ -21,7 +21,6 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -132,9 +131,7 @@ public class ActionImpl implements Action, Comparable<ActionImpl> {
 			return "its activator has no editable gesture";
 		}
 		if (editableLeaf.get().gestureFor(binding).orElse(null) != gesture) {
-			return "its editable activator only accepts "
-					+ editableLeaf.get().gesture().map(leafGesture -> leafGesture.kind().name().toLowerCase(Locale.ROOT)).orElse("no")
-					+ " gestures";
+			return "its editable activator does not accept that gesture";
 		}
 		return null;
 	}

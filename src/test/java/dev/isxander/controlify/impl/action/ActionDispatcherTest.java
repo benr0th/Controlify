@@ -283,6 +283,32 @@ class ActionDispatcherTest {
 	}
 
 	@Test
+	void spanThatAllowsInstantGesturesClicksOnADoubleTap() {
+		var spec = new ActionSpec(id("mod_key"), Component.empty(), Component.empty(), Component.empty(),
+				Set.of(BASE.id()), _ -> true);
+		List<ActionBinding> bindings = List.of(ActionBinding.of(SOUTH).withGesture(Gesture.DOUBLE_TAP));
+		var modKey = new ActionImpl(spec, bindings, bindings, new SpanLeafConfig(Gesture.HOLD, true, true, true), this.dispatcher);
+		modKey.reset();
+		this.dispatcher.addAction(modKey);
+		ActionImpl strict = action("strict", BASE, SOUTH, new SpanLeafConfig(Gesture.HOLD, true, true, false));
+		strict.setBindings(bindings);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+
+		this.physical(0, A, true);
+		// The strict span ignores the instant override and still holds on a plain press.
+		assertTrue(strict.state().isLatchActive());
+		assertFalse(modKey.state().isLatchActive());
+		this.physical(50_000_000L, A, false);
+		assertFalse(modKey.state().consumeAllPulses());
+
+		this.physical(100_000_000L, A, true);
+		this.physical(150_000_000L, A, false);
+		assertTrue(modKey.state().consumePulse());
+		assertFalse(modKey.state().consumePulse());
+		assertFalse(modKey.state().isLatchActive());
+	}
+
+	@Test
 	void chordHintsListWhatTheHeldModifierCanComplete() {
 		ActionImpl one = action("one", BASE, LB_A, PulseLeafConfig.DEFAULT);
 		ActionImpl two = action("two", BASE, LB_RB_A, PulseLeafConfig.DEFAULT);
