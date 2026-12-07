@@ -236,6 +236,34 @@ class ActionDispatcherTest {
 	}
 
 	@Test
+	void chordHintsListWhatTheHeldModifierCanComplete() {
+		ActionImpl one = action("one", BASE, LB_A, PulseLeafConfig.DEFAULT);
+		ActionImpl two = action("two", BASE, LB_RB_A, PulseLeafConfig.DEFAULT);
+		action("hidden", BLOCKING, RB_A, PulseLeafConfig.DEFAULT);
+		this.dispatcher.setCurrentContexts(List.of(BASE));
+		this.frame(0);
+		assertTrue(this.dispatcher.chordHints().isEmpty());
+
+		this.physical(1, LB, true);
+		assertEquals(List.of(new ActionDispatcher.ChordHint((LogicalInput.ModifiedChord) LB_A, List.of(one))),
+				this.dispatcher.chordHints());
+
+		// With both held, the more specific chord is the one A would fire.
+		this.physical(2, RB, true);
+		assertEquals(List.of(new ActionDispatcher.ChordHint((LogicalInput.ModifiedChord) LB_RB_A, List.of(two))),
+				this.dispatcher.chordHints());
+
+		// Hints stay while the modifier is held, even after a chord has fired.
+		this.physical(3, RB, false);
+		this.physical(4, A, true);
+		this.physical(5, A, false);
+		assertEquals(1, this.dispatcher.chordHints().size());
+
+		this.physical(6, LB, false);
+		assertTrue(this.dispatcher.chordHints().isEmpty());
+	}
+
+	@Test
 	void finishedPressIsNotCancelledByALaterChordClaim() {
 		ActionImpl toggle = action("toggle", BASE, SOUTH, new dev.isxander.controlify.impl.action.activator.ToggleLatchActivator.Config(PulseLeafConfig.DEFAULT));
 		action("chord", BASE, LB_A, PulseLeafConfig.DEFAULT);

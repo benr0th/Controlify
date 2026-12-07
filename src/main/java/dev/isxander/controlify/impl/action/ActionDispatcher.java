@@ -58,6 +58,8 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 	private Set<Identifier> chordModifiers = Set.of();
 	/// Single input of a held chord modifier -> its signals so far, withheld until it is released.
 	private final Map<LogicalInput, List<LogicalSignal.InputSignal>> deferred = new HashMap<>();
+	/// Held physical buttons that are a modifier of a reachable chord, in press order.
+	private final Set<Identifier> heldChordModifiers = new LinkedHashSet<>();
 	private final Map<LogicalInput, LogicalSignal.AxisMoved> continuousInputs = new HashMap<>();
 	private long lastSignalNanos;
 
@@ -88,6 +90,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.bindings.clear();
 		this.claims.clear();
 		this.deferred.clear();
+		this.heldChordModifiers.clear();
 		this.pressOwners.clear();
 		this.tapOwners.clear();
 		this.dispatch = Map.of();
@@ -117,6 +120,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.tapOwners.clear();
 		this.claims.clear();
 		this.deferred.clear();
+		this.heldChordModifiers.clear();
 		this.allActions.forEach(ActionImpl::reset);
 	}
 
@@ -126,6 +130,7 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 		this.tapOwners.clear();
 		this.claims.clear();
 		this.deferred.clear();
+		this.heldChordModifiers.clear();
 		this.allActions.forEach(ActionImpl::reset);
 		this.rebuildDispatchIfDirty();
 		this.dispatch.forEach((input, actions) -> actions.forEach(action -> this.restoreContinuousState(action, input)));
@@ -167,6 +172,9 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 
 	private void processPress(LogicalSignal.ButtonPress press) {
 		LogicalInput input = press.input();
+		if (input instanceof LogicalInput.Single(Identifier button) && this.chordModifiers.contains(button)) {
+			this.heldChordModifiers.add(button);
+		}
 		Set<ActionImpl> targets = this.dispatch.getOrDefault(input, Set.of());
 		if (targets.isEmpty() || this.isClaimedByOther(input)) {
 			this.pressOwners.remove(input);
@@ -184,6 +192,33 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 			return;
 		}
 		this.deliver(press, targets);
+	}
+
+	/// A chord the held modifier buttons could complete, and what pressing its trigger would do.
+	public record ChordHint(LogicalInput.ModifiedChord chord, List<ActionImpl> actions) {
+	}
+
+	/// The chords that pressing one more button would complete right now, one per trigger button.
+	/// Where several chords share a trigger, the one with the most modifiers is listed, as it is the one that fires.
+	/// Empty unless a chord modifier is held.
+	public List<ChordHint> chordHints() {
+		if (this.heldChordModifiers.isEmpty()) {
+			return List.of();
+		}
+		Map<Identifier, ChordHint> byTrigger = new TreeMap<>();
+		this.dispatch.forEach((input, actions) -> {
+			if (input instanceof LogicalInput.ModifiedChord chord && !actions.isEmpty()
+					&& this.heldChordModifiers.containsAll(chord.modifiers())) {
+				byTrigger.merge(chord.trigger(), new ChordHint(chord, List.copyOf(actions)), (current, candidate) ->
+						candidate.chord().modifiers().size() > current.chord().modifiers().size() ? candidate : current);
+			}
+		});
+		return List.copyOf(byTrigger.values());
+	}
+
+	/// The chord modifier buttons currently held, in the order they were pressed.
+	public List<Identifier> heldChordModifiers() {
+		return List.copyOf(this.heldChordModifiers);
 	}
 
 	private boolean isClaimedByOther(LogicalInput input) {
@@ -244,6 +279,9 @@ public class ActionDispatcher implements EventSink<LogicalSignal> {
 			this.deliver(gesture, owners);
 		}
 		if (gesture instanceof LogicalSignal.ButtonRelease) {
+			if (input instanceof LogicalInput.Single(Identifier button)) {
+				this.heldChordModifiers.remove(button);
+			}
 			this.claims.values().removeIf(input::equals);
 			if (owners != null) {
 				this.tapOwners.put(input, new TreeSet<>(owners));

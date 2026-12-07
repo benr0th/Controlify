@@ -62,6 +62,7 @@ public class GenericControllerSettings {
 		public boolean showScreenGuides;
 		public int ingameGuiScale;
 		public int screenGuiScale;
+		public boolean showChordOverlay;
 
 		public GuideSettings(
 				GuideVerbosity verbosity,
@@ -69,7 +70,8 @@ public class GenericControllerSettings {
 				boolean ingameGuideBottom,
 				boolean showScreenGuides,
 				int ingameGuiScale,
-				int screenGuiScale
+				int screenGuiScale,
+				boolean showChordOverlay
 		) {
 			this.verbosity = verbosity;
 			this.showIngameGuide = showIngameGuide;
@@ -77,6 +79,7 @@ public class GenericControllerSettings {
 			this.showScreenGuides = showScreenGuides;
 			this.ingameGuiScale = ingameGuiScale;
 			this.screenGuiScale = screenGuiScale;
+			this.showChordOverlay = showChordOverlay;
 		}
 
 		public static GuideSettings fromDTO(GenericControllerConfig.GuideConfig dto) {
@@ -86,7 +89,8 @@ public class GenericControllerSettings {
 					dto.ingameGuideButtom(),
 					dto.showScreenGuides(),
 					dto.ingameGuiScale(),
-					dto.screenGuiScale()
+					dto.screenGuiScale(),
+					dto.showChordOverlay()
 			);
 		}
 
@@ -97,7 +101,8 @@ public class GenericControllerSettings {
 					ingameGuideBottom,
 					showScreenGuides,
 					ingameGuiScale,
-					screenGuiScale
+					screenGuiScale,
+					showChordOverlay
 			);
 		}
 	}

@@ -33,7 +33,8 @@ public record GenericControllerConfig(
 			boolean ingameGuideButtom,
 			boolean showScreenGuides,
 			int ingameGuiScale,
-			int screenGuiScale
+			int screenGuiScale,
+			boolean showChordOverlay
 	) {
 		public static final Codec<GuideConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				GuideVerbosity.CODEC.fieldOf("verbosity").forGetter(GuideConfig::verbosity),
@@ -41,7 +42,9 @@ public record GenericControllerConfig(
 				Codec.BOOL.fieldOf("ingame_guide_bottom").forGetter(GuideConfig::ingameGuideButtom),
 				Codec.BOOL.fieldOf("show_screen_guides").forGetter(GuideConfig::showScreenGuides),
 				Codec.intRange(-1, Integer.MAX_VALUE).fieldOf("ingame_gui_scale").forGetter(GuideConfig::ingameGuiScale),
-				Codec.intRange(-1, Integer.MAX_VALUE).fieldOf("screen_gui_scale").forGetter(GuideConfig::screenGuiScale)
+				Codec.intRange(-1, Integer.MAX_VALUE).fieldOf("screen_gui_scale").forGetter(GuideConfig::screenGuiScale),
+				// Optional so configs written before the overlay existed still load.
+				Codec.BOOL.optionalFieldOf("show_chord_overlay", true).forGetter(GuideConfig::showChordOverlay)
 		).apply(instance, GuideConfig::new));
 	}
 

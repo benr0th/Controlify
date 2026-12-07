@@ -122,6 +122,8 @@
   "controlify.gui.config.group.button_guides": "Button Guides",
   "controlify.gui.config.group.on_screen_keyboard": "On-screen Keyboard",
   "controlify.gui.config.group.virtual_mouse": "Virtual Mouse",
+  "controlify.gui.show_chord_overlay": "Show Chord Overlay",
+  "controlify.gui.show_chord_overlay.tooltip": "While you hold a button that starts a chord, list what each other button would do.",
   "controlify.gui.show_ingame_guide": "Show Ingame Button Guide",
   "controlify.gui.show_ingame_guide.tooltip": "Show a HUD in-game displaying actions you can do with controller buttons.",
   "controlify.gui.ingame_button_guide_position": "Ingame Button Guide Position",

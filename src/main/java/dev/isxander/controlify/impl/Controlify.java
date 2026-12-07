@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.impl;
 
+import dev.isxander.controlify.impl.gui.guide.ChordOverlay;
 import com.mojang.blaze3d.Blaze3D;
 import dev.isxander.controlify.api.ControlifyApi;
 import dev.isxander.controlify.api.ControlifyEvents;
@@ -91,6 +92,7 @@ public class Controlify implements ControlifyApi {
 
 	private @Nullable InGameInputHandler inGameInputHandler;
 	public @Nullable InGameButtonGuide inGameButtonGuide;
+	private @Nullable ChordOverlay chordOverlay;
 
 	// Asset reloaders / managers
 	private InputFontMapper inputFontMapper;
@@ -213,6 +215,8 @@ public class Controlify implements ControlifyApi {
 
 		PlatformClientUtil.addHudLayer(CUtil.rl("button_guide"), (graphics, deltaTracker) ->
 				inGameButtonGuide().ifPresent(guide -> guide.extractRenderState(graphics, deltaTracker.getGameTimeDeltaPartialTick(false))));
+		PlatformClientUtil.addHudLayer(CUtil.rl("chord_overlay"), (graphics, deltaTracker) ->
+				this.getCurrentController().ifPresent(controller -> this.chordOverlay().extractHudRenderState(graphics, controller)));
 	}
 
 	private void registerBuiltinPack(String id) {
@@ -247,6 +251,7 @@ public class Controlify implements ControlifyApi {
 					if (context != null && context.screen() == screen) {
 						context.extractRenderState(graphics, tickDelta, controller);
 					}
+					this.chordOverlay().extractRenderState(graphics, controller);
 				}));
 
 		this.controllerCoordinator = new ControllerCoordinator(this, this.setupWizardManager);
@@ -557,6 +562,13 @@ public class Controlify implements ControlifyApi {
 
 	public Optional<InGameInputHandler> inGameInputHandler() {
 		return Optional.ofNullable(inGameInputHandler);
+	}
+
+	private ChordOverlay chordOverlay() {
+		if (this.chordOverlay == null) {
+			this.chordOverlay = new ChordOverlay(Minecraft.getInstance());
+		}
+		return this.chordOverlay;
 	}
 
 	public Optional<InGameButtonGuide> inGameButtonGuide() {
