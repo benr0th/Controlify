@@ -6,6 +6,10 @@
  */
 package dev.isxander.controlify.neoforge.impl.platform.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.isxander.controlify.impl.utils.KeyEvents;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.neoforged.neoforge.client.ClientHooks;
 import dev.isxander.controlify.neoforge.impl.platform.VanillaKeyMappingHolder;
 import dev.isxander.controlify.impl.platform.client.CreativeTabHelper;
 import dev.isxander.controlify.impl.platform.client.HudRenderLayer;
@@ -119,6 +123,16 @@ public class NeoforgePlatformClientImpl implements PlatformClientUtilImpl {
 		NeoForge.EVENT_BUS.<ScreenEvent.Render.Post>addListener(e -> {
 			event.onRender(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
 		});
+	}
+
+	@Override
+	public void postInputEvent(InputConstants.Key key, boolean pressed) {
+		int action = pressed ? InputConstants.PRESS : InputConstants.RELEASE;
+		if (key.getType() == InputConstants.Type.MOUSE) {
+			ClientHooks.onMouseButtonPost(new MouseButtonInfo(key.getValue(), 0), action);
+		} else {
+			ClientHooks.onKeyInput(KeyEvents.of(key.getValue(), 0, 0), action);
+		}
 	}
 
 	@Override

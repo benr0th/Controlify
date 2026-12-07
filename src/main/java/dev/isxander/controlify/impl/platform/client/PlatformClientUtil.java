@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.impl.platform.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.isxander.controlify.impl.platform.client.events.DisconnectedEvent;
 import dev.isxander.controlify.impl.platform.client.events.LifecycleEvent;
 import dev.isxander.controlify.impl.platform.client.events.ScreenRenderEvent;
@@ -68,6 +69,10 @@ public final class PlatformClientUtil {
 
 	public static Collection<KeyMapping> getModdedKeyMappings() {
 		return IMPL.getModdedKeyMappings();
+	}
+
+	public static void postInputEvent(InputConstants.Key key, boolean pressed) {
+		IMPL.postInputEvent(key, pressed);
 	}
 
 	public static <I, O> void setupClientsideHandshake(

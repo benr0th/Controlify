@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.fabric.impl.platform.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.isxander.controlify.impl.platform.client.CreativeTabHelper;
 import dev.isxander.controlify.impl.platform.client.HudRenderLayer;
 import dev.isxander.controlify.impl.platform.client.PlatformClientUtilImpl;
@@ -105,6 +106,11 @@ public class FabricPlatformClientImpl implements PlatformClientUtilImpl {
 	@Override
 	public void addHudLayer(Identifier id, HudRenderLayer renderLayer) {
 		HudElementRegistry.addLast(id, renderLayer::render);
+	}
+
+	@Override
+	public void postInputEvent(InputConstants.Key key, boolean pressed) {
+		// Fabric has no in-game input event; mods poll their key mappings each tick instead.
 	}
 
 	@Override

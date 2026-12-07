@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.impl.action.proxy;
 
+import dev.isxander.controlify.impl.platform.client.PlatformClientUtil;
 import dev.isxander.controlify.api.action.Action;
 import dev.isxander.controlify.api.action.ActionAccessor;
 import dev.isxander.controlify.api.action.BuiltinActionLayers;
@@ -98,6 +99,11 @@ final class KeyMappingProxy implements EventSink<ControllerImpl> {
 			state.update(entry.getValue().toggleCondition().test(controller), sourceDown, pulses);
 			if (wasDown || state.isDown()) {
 				((KeyMappingHandle) entry.getKey()).controlify$setDown(state.isDown());
+			}
+			// Some mods only look at their key mappings when the loader reports an input, which
+			// setting the mapping directly never causes.
+			if (modKeys && !emulateKeys && wasDown != state.isDown()) {
+				PlatformClientUtil.postInputEvent(((KeyMappingHandle) entry.getKey()).controlify$boundKey(), state.isDown());
 			}
 		}
 	}

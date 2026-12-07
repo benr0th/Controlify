@@ -6,6 +6,7 @@
  */
 package dev.isxander.controlify.impl.platform.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.isxander.controlify.impl.platform.client.events.*;
 import dev.isxander.controlify.impl.platform.client.resource.ControlifyReloadListener;
 import net.minecraft.client.KeyMapping;
@@ -44,6 +45,10 @@ public interface PlatformClientUtilImpl {
 	void registerPostScreenRender(ScreenRenderEvent event);
 
 	Collection<KeyMapping> getModdedKeyMappings();
+
+	/// Announces a key or mouse button change to the mod loader's in-game input listeners,
+	/// without the game itself reacting to it. A no-op where the loader has no such event.
+	void postInputEvent(InputConstants.Key key, boolean pressed);
 
 	<I, O> void setupClientsideHandshake(
 			Identifier handshakeId,
