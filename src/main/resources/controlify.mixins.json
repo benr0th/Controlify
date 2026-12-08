@@ -27,6 +27,7 @@
     "feature.bind.HudMixin",
     "feature.bind.KeyMappingMixin",
     "feature.bind.KeyboardHandlerAccessor",
+    "feature.bind.MinecraftMixin",
     "feature.font.FontAccessor",
     "feature.font.KeybindContentsMixin",
     "feature.font.TranslatableContentsMixin",

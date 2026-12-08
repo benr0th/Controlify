@@ -15,7 +15,9 @@ import dev.isxander.controlify.impl.utils.KeyEvents;
 import dev.isxander.controlify.impl.utils.MinecraftUtil;
 import dev.isxander.controlify.mixins.feature.bind.KeyboardHandlerAccessor;
 import net.minecraft.client.InputType;
+import dev.isxander.controlify.impl.platform.client.PlatformClientUtil;
 import net.minecraft.client.KeyMapping;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -56,19 +58,24 @@ public final class ScreenKeyEmulator {
 		// Going through the input handlers also fires the mod loaders' screen input events.
 		// They mark the keyboard or mouse as the last input used, which would change how the screen shows focus.
 		InputType inputType = minecraft.getLastInputType();
+		// A mapping such as Alt+C only matches while its modifier is held.
+		Set<EmulatedModifiers.Modifier> modifiers = PlatformClientUtil.keyModifiers(keyMapping);
+		int modifierBits = EmulatedModifiers.bits(modifiers);
+		EmulatedModifiers.hold(modifiers);
 		try {
 			if (key.getType() == InputConstants.Type.MOUSE) {
 				var mouse = (MouseHandlerAccessor) minecraft.mouseHandler;
-				var button = new MouseButtonInfo(key.getValue(), 0);
+				var button = new MouseButtonInfo(key.getValue(), modifierBits);
 				mouse.controlify$invokeOnButton(window, button, InputConstants.PRESS);
 				mouse.controlify$invokeOnButton(window, button, InputConstants.RELEASE);
 			} else {
 				var keyboard = (KeyboardHandlerAccessor) minecraft.keyboardHandler;
-				KeyEvent event = KeyEvents.of(key.getValue(), 0, 0);
+				KeyEvent event = KeyEvents.of(key.getValue(), 0, modifierBits);
 				keyboard.controlify$keyPress(window, InputConstants.PRESS, event);
 				keyboard.controlify$keyPress(window, InputConstants.RELEASE, event);
 			}
 		} finally {
+			EmulatedModifiers.release(modifiers);
 			minecraft.setLastInputType(inputType);
 		}
 	}

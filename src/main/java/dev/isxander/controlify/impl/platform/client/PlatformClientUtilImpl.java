@@ -9,6 +9,7 @@ package dev.isxander.controlify.impl.platform.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.isxander.controlify.impl.platform.client.events.*;
 import dev.isxander.controlify.impl.platform.client.resource.ControlifyReloadListener;
+import dev.isxander.controlify.impl.action.proxy.EmulatedModifiers;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -23,6 +24,7 @@ import net.minecraft.tags.TagKey;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Set;
 import java.util.function.Function;
 
 public interface PlatformClientUtilImpl {
@@ -48,7 +50,12 @@ public interface PlatformClientUtilImpl {
 
 	/// Announces a key or mouse button change to the mod loader's in-game input listeners,
 	/// without the game itself reacting to it. A no-op where the loader has no such event.
-	void postInputEvent(InputConstants.Key key, boolean pressed);
+	/// `modifiers` are the modifier bits the event carries.
+	void postInputEvent(InputConstants.Key key, int modifiers, boolean pressed);
+
+	/// The modifier keys that must be held for the loader to count this mapping as pressed.
+	/// Empty where the loader has no modifiers on key mappings.
+	Set<EmulatedModifiers.Modifier> keyModifiers(KeyMapping keyMapping);
 
 	<I, O> void setupClientsideHandshake(
 			Identifier handshakeId,

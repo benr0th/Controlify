@@ -19,6 +19,7 @@ import dev.isxander.controlify.impl.platform.client.events.LifecycleEvent;
 import dev.isxander.controlify.impl.platform.client.events.ScreenRenderEvent;
 import dev.isxander.controlify.impl.platform.client.events.TickEvent;
 import dev.isxander.controlify.impl.platform.client.resource.ControlifyReloadListener;
+import dev.isxander.controlify.impl.action.proxy.EmulatedModifiers;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -47,6 +48,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 public class NeoforgePlatformClientImpl implements PlatformClientUtilImpl {
@@ -126,12 +128,26 @@ public class NeoforgePlatformClientImpl implements PlatformClientUtilImpl {
 	}
 
 	@Override
-	public void postInputEvent(InputConstants.Key key, boolean pressed) {
+	public Set<EmulatedModifiers.Modifier> keyModifiers(KeyMapping keyMapping) {
+		// By name, since the set of modifiers differs between NeoForge versions.
+		String name = keyMapping.getKeyModifier().name();
+		if (name.startsWith("CONTROL")) {
+			return Set.of(EmulatedModifiers.Modifier.CONTROL);
+		}
+		return switch (name) {
+			case "SHIFT" -> Set.of(EmulatedModifiers.Modifier.SHIFT);
+			case "ALT" -> Set.of(EmulatedModifiers.Modifier.ALT);
+			default -> Set.of();
+		};
+	}
+
+	@Override
+	public void postInputEvent(InputConstants.Key key, int modifiers, boolean pressed) {
 		int action = pressed ? InputConstants.PRESS : InputConstants.RELEASE;
 		if (key.getType() == InputConstants.Type.MOUSE) {
-			ClientHooks.onMouseButtonPost(new MouseButtonInfo(key.getValue(), 0), action);
+			ClientHooks.onMouseButtonPost(new MouseButtonInfo(key.getValue(), modifiers), action);
 		} else {
-			ClientHooks.onKeyInput(KeyEvents.of(key.getValue(), 0, 0), action);
+			ClientHooks.onKeyInput(KeyEvents.of(key.getValue(), 0, modifiers), action);
 		}
 	}
 

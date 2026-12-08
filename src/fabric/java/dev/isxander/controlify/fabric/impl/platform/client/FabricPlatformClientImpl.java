@@ -28,6 +28,7 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.fabric.api.tag.client.v1.ClientTags;
 import net.fabricmc.loader.api.FabricLoader;
+import dev.isxander.controlify.impl.action.proxy.EmulatedModifiers;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,6 +45,7 @@ import net.minecraft.tags.TagKey;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
@@ -109,8 +111,13 @@ public class FabricPlatformClientImpl implements PlatformClientUtilImpl {
 	}
 
 	@Override
-	public void postInputEvent(InputConstants.Key key, boolean pressed) {
+	public void postInputEvent(InputConstants.Key key, int modifiers, boolean pressed) {
 		// Fabric has no in-game input event; mods poll their key mappings each tick instead.
+	}
+
+	@Override
+	public Set<EmulatedModifiers.Modifier> keyModifiers(KeyMapping keyMapping) {
+		return Set.of();
 	}
 
 	@Override

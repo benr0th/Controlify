@@ -12,6 +12,7 @@ import dev.isxander.controlify.impl.platform.client.events.LifecycleEvent;
 import dev.isxander.controlify.impl.platform.client.events.ScreenRenderEvent;
 import dev.isxander.controlify.impl.platform.client.events.TickEvent;
 import dev.isxander.controlify.impl.platform.client.resource.ControlifyReloadListener;
+import dev.isxander.controlify.impl.action.proxy.EmulatedModifiers;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -26,6 +27,7 @@ import net.minecraft.tags.TagKey;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Set;
 import java.util.function.Function;
 
 public final class PlatformClientUtil {
@@ -71,8 +73,12 @@ public final class PlatformClientUtil {
 		return IMPL.getModdedKeyMappings();
 	}
 
-	public static void postInputEvent(InputConstants.Key key, boolean pressed) {
-		IMPL.postInputEvent(key, pressed);
+	public static void postInputEvent(InputConstants.Key key, int modifiers, boolean pressed) {
+		IMPL.postInputEvent(key, modifiers, pressed);
+	}
+
+	public static Set<EmulatedModifiers.Modifier> keyModifiers(KeyMapping keyMapping) {
+		return IMPL.keyModifiers(keyMapping);
 	}
 
 	public static <I, O> void setupClientsideHandshake(

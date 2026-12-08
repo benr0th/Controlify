@@ -22,15 +22,19 @@ import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /// Consumes an action's pulses and forwards its held state to explicitly registered key mappings.
 final class KeyMappingProxy implements EventSink<ControllerImpl> {
 	private final ActionAccessor action;
 	private final Map<KeyMapping, Target> keyMappings = new LinkedHashMap<>();
+	/// The modifiers held for each mapping that is down, as they were when it went down.
+	private final Map<KeyMapping, Set<EmulatedModifiers.Modifier>> heldModifiers = new HashMap<>();
 	private @Nullable ControllerImpl owner;
 	private @Nullable Action ownedAction;
 	private long actionResetVersion;
@@ -97,13 +101,25 @@ final class KeyMappingProxy implements EventSink<ControllerImpl> {
 			var state = entry.getValue().state();
 			boolean wasDown = state.isDown();
 			state.update(entry.getValue().toggleCondition().test(controller), sourceDown, pulses);
+			// A mapping such as Alt+C only counts as down while its modifier is held, so the
+			// modifier is held for as long as the mapping is.
+			if (!wasDown && state.isDown()) {
+				Set<EmulatedModifiers.Modifier> modifiers = PlatformClientUtil.keyModifiers(entry.getKey());
+				EmulatedModifiers.hold(modifiers);
+				this.heldModifiers.put(entry.getKey(), modifiers);
+			}
+			Set<EmulatedModifiers.Modifier> modifiers = this.heldModifiers.getOrDefault(entry.getKey(), Set.of());
 			if (wasDown || state.isDown()) {
 				((KeyMappingHandle) entry.getKey()).controlify$setDown(state.isDown());
 			}
 			// Some mods only look at their key mappings when the loader reports an input, which
 			// setting the mapping directly never causes.
 			if (modKeys && !emulateKeys && wasDown != state.isDown()) {
-				PlatformClientUtil.postInputEvent(((KeyMappingHandle) entry.getKey()).controlify$boundKey(), state.isDown());
+				PlatformClientUtil.postInputEvent(((KeyMappingHandle) entry.getKey()).controlify$boundKey(),
+						EmulatedModifiers.bits(modifiers), state.isDown());
+			}
+			if (!state.isDown()) {
+				this.releaseModifiers(entry.getKey());
 			}
 		}
 	}
@@ -121,10 +137,18 @@ final class KeyMappingProxy implements EventSink<ControllerImpl> {
 				((KeyMappingHandle) entry.getKey()).controlify$setDown(false);
 			}
 			entry.getValue().state().reset();
+			this.releaseModifiers(entry.getKey());
 		}
 		this.owner = null;
 		this.ownedAction = null;
 		this.pulseHoldUntilNanos = 0L;
+	}
+
+	private void releaseModifiers(KeyMapping keyMapping) {
+		Set<EmulatedModifiers.Modifier> modifiers = this.heldModifiers.remove(keyMapping);
+		if (modifiers != null) {
+			EmulatedModifiers.release(modifiers);
+		}
 	}
 
 	private record Target(Predicate<Controller> toggleCondition, KeyMappingProxyState state) {
