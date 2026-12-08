@@ -6,6 +6,8 @@
  */
 package dev.isxander.controlify.impl.action.proxy;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import java.util.Set;
 
 /// The keyboard modifier keys Controlify is currently holding on the player's behalf.
@@ -13,7 +15,7 @@ import java.util.Set;
 /// A mod loader may let a key mapping require a modifier, such as Alt+C. It then only counts the
 /// mapping as pressed while the game reports that modifier as held, so pressing the mapping from
 /// a controller has to hold the modifier too. Nothing is sent to the keyboard: the game's own
-/// "is this modifier down" checks consult this class.
+/// "is this key down" check consults this class.
 public final class EmulatedModifiers {
 	private static final int[] HOLDS = new int[Modifier.values().length];
 
@@ -31,8 +33,15 @@ public final class EmulatedModifiers {
 		}
 	}
 
-	public static boolean isHeld(Modifier modifier) {
-		return HOLDS[modifier.ordinal()] > 0;
+	/// Whether this key is the left-hand key of a modifier being held. Checks for a modifier ask
+	/// about both of its keys, so holding one is enough.
+	public static boolean isKeyHeld(int key) {
+		for (Modifier modifier : Modifier.values()) {
+			if (modifier.key == key) {
+				return HOLDS[modifier.ordinal()] > 0;
+			}
+		}
+		return false;
 	}
 
 	/// The modifier bits a key or mouse event carries while these modifiers are held.
@@ -45,14 +54,16 @@ public final class EmulatedModifiers {
 	}
 
 	public enum Modifier {
-		SHIFT(0x1),
-		CONTROL(0x2),
-		ALT(0x4);
+		SHIFT(0x1, InputConstants.KEY_LSHIFT),
+		CONTROL(0x2, InputConstants.KEY_LCONTROL),
+		ALT(0x4, InputConstants.KEY_LALT);
 
 		private final int bit;
+		private final int key;
 
-		Modifier(int bit) {
+		Modifier(int bit, int key) {
 			this.bit = bit;
+			this.key = key;
 		}
 	}
 
