@@ -6,7 +6,10 @@
  */
 package dev.isxander.controlify.mixins.feature.bind;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.isxander.controlify.impl.ingame.MovementKeyMirror;
+import org.spongepowered.asm.mixin.injection.At;
 import dev.isxander.controlify.impl.action.KeyMappingHandle;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,6 +25,11 @@ public class KeyMappingMixin implements KeyMappingHandle {
 
 	@Shadow
 	protected InputConstants.Key key;
+
+	@ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+	private boolean mirrorControllerMovement(boolean down) {
+		return down || MovementKeyMirror.isHeld((KeyMapping) (Object) this);
+	}
 
 	@Override
 	public InputConstants.Key controlify$boundKey() {

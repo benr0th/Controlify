@@ -35,6 +35,7 @@ public class ControllerPlayerMovement extends ClientInput {
 			this.setMoveVec(0, 0);
 
 			this.keyPresses = Input.EMPTY;
+			MovementKeyMirror.update(Input.EMPTY);
 
 			return;
 		}
@@ -85,6 +86,7 @@ public class ControllerPlayerMovement extends ClientInput {
 		boolean sprinting = ControlifyActions.SPRINT.on(controller).latch().isLatchActive();
 
 		this.keyPresses = new Input(up, down, left, right, jumping, shiftKeyDown, sprinting);
+		MovementKeyMirror.update(this.keyPresses);
 
 		this.wasFlying = player.getAbilities().flying;
 		this.wasPassenger = player.isPassenger();

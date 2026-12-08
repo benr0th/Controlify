@@ -25,7 +25,8 @@ public class DualInput extends ClientInput {
 
 	@Override
 	public void tick() {
-		input1.tick();
+		// The keyboard input reads the movement key mappings, which must not echo the controller.
+		MovementKeyMirror.withoutMirror(input1::tick);
 		input2.tick();
 
 		Vec2 input1MoveVec = InGameInputHandler.getMoveVec(input1);
