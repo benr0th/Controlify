@@ -1286,7 +1286,7 @@ public class ControllerConfigScreenFactory {
 					boolean pressable = ScreenKeyEmulator.canPress(((KeyMappingHandle) keyMapping).controlify$boundKey());
 					lines.add(Component.translatable(
 							pressable ? "controlify.gui.bind.keyboard_key" : "controlify.gui.bind.keyboard_key.unusable",
-							keyMapping.getTranslatedKeyMessage()
+							ScreenKeyEmulator.describe(keyMapping)
 					).withStyle(pressable ? ChatFormatting.GRAY : ChatFormatting.GOLD));
 				}
 			}

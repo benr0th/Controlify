@@ -12,6 +12,7 @@ import dev.isxander.controlify.impl.platform.client.events.LifecycleEvent;
 import dev.isxander.controlify.impl.platform.client.events.ScreenRenderEvent;
 import dev.isxander.controlify.impl.platform.client.events.TickEvent;
 import dev.isxander.controlify.impl.platform.client.resource.ControlifyReloadListener;
+import dev.isxander.controlify.compat.kuma.KumaCompat;
 import dev.isxander.controlify.impl.action.proxy.EmulatedModifiers;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -27,6 +28,7 @@ import net.minecraft.tags.TagKey;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -77,8 +79,13 @@ public final class PlatformClientUtil {
 		IMPL.postInputEvent(key, modifiers, pressed);
 	}
 
+	/// The modifier keys that must be held for this mapping to count as pressed, whether the
+	/// mod loader or a key mapping library asks for them.
 	public static Set<EmulatedModifiers.Modifier> keyModifiers(KeyMapping keyMapping) {
-		return IMPL.keyModifiers(keyMapping);
+		Set<EmulatedModifiers.Modifier> modifiers = EnumSet.noneOf(EmulatedModifiers.Modifier.class);
+		modifiers.addAll(IMPL.keyModifiers(keyMapping));
+		modifiers.addAll(KumaCompat.modifiers(keyMapping));
+		return modifiers;
 	}
 
 	public static <I, O> void setupClientsideHandshake(

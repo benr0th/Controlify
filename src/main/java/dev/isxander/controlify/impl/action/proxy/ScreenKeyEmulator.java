@@ -17,6 +17,10 @@ import dev.isxander.controlify.mixins.feature.bind.KeyboardHandlerAccessor;
 import net.minecraft.client.InputType;
 import dev.isxander.controlify.impl.platform.client.PlatformClientUtil;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import dev.isxander.controlify.compat.kuma.KumaCompat;
+import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -42,6 +46,23 @@ public final class ScreenKeyEmulator {
 	/// Whether the mapping has a key or mouse button to press at all.
 	public static boolean canPress(InputConstants.Key key) {
 		return !key.equals(InputConstants.UNKNOWN);
+	}
+
+	/// The key the mapping presses, with its modifiers, for showing to the player.
+	/// A key mapping library may keep the modifier to itself, in which case the mapping's own
+	/// name for its key leaves it out.
+	public static Component describe(KeyMapping keyMapping) {
+		Component name = keyMapping.getTranslatedKeyMessage();
+		Set<EmulatedModifiers.Modifier> hidden = KumaCompat.modifiers(keyMapping);
+		if (hidden.isEmpty()) {
+			return name;
+		}
+		MutableComponent combined = Component.empty();
+		for (EmulatedModifiers.Modifier modifier : hidden) {
+			combined.append(Component.translatable("controlify.gui.bind.modifier." + modifier.name().toLowerCase(Locale.ROOT)))
+					.append(" + ");
+		}
+		return combined.append(name);
 	}
 
 	/// Presses and releases the mapping's key or mouse button. Unbound mappings are skipped.
