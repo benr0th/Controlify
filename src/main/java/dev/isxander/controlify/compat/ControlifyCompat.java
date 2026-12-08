@@ -30,6 +30,7 @@ public class ControlifyCompat {
 
 	public static void initializeScreenBehaviours() {
 		YACLScreenBehaviours.initialize();
+		dev.isxander.controlify.compat.nodeworks.NodeworksScreenBehaviours.initialize();
 		//? if sodium {
 		wrapCompatCall("sodium", SodiumScreenBehaviours::initialize);
 		//?}
