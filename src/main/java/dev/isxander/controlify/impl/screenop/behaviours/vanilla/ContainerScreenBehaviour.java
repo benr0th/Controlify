@@ -53,7 +53,7 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 			next.run();
 			return;
 		}
-		var slot = geometry.controlify$getHoveredSlot();
+		var slot = this.hoveredMenuSlot();
 		boolean slotActionTaken = false;
 		if (slot != null) {
 			if (slot.hasItem() && access.controlify$handleItemSlotActions((ControllerImpl) controller)) {
@@ -95,7 +95,7 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 		if (MinecraftUtil.getScreen() != screen || !context.inputMode().isController()) {
 			return;
 		}
-		var slot = geometry.controlify$getHoveredSlot();
+		var slot = this.hoveredMenuSlot();
 		if (slot != previousSlot) {
 			if (slot != null) {
 				context.playNavigationHaptic(controller);
@@ -115,6 +115,21 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 		));
 		guideRenderer.setGuiScale(settings.screenGuiScale);
 		guideRenderer.extractRenderState(graphics, (int) mouse.getCurrentX(tickDelta), (int) mouse.getCurrentY(tickDelta), tickDelta);
+	}
+
+	/// The hovered slot, if it is one of the menu's own.
+	///
+	/// Some mods draw their own item grids and handle the clicks themselves, yet set the screen's
+	/// hovered slot to a stand-in made on the spot so that tooltips and recipe viewers work.
+	/// A stand-in is not in the menu and has no index of its own, so acting on it directly would
+	/// click the menu's first slot. It counts as no slot, which sends a mouse click instead.
+	private @Nullable Slot hoveredMenuSlot() {
+		Slot slot = geometry.controlify$getHoveredSlot();
+		if (slot == null) {
+			return null;
+		}
+		var slots = screen.getMenu().slots;
+		return slot.index >= 0 && slot.index < slots.size() && slots.get(slot.index) == slot ? slot : null;
 	}
 
 	@Override
