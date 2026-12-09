@@ -267,7 +267,7 @@ public class InGameInputHandler {
 					RadialItems.createHotbarItemSelect(),
 					Component.empty(),
 					null
-			));
+			).slowTime());
 		}
 
 		if (minecraft.player != null && minecraft.player.hasInfiniteMaterials()) {

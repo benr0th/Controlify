@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.isxander.controlify.impl.Controlify;
 import dev.isxander.controlify.impl.controllermanager.ControllerCoordinator;
+import dev.isxander.controlify.impl.ingame.RadialSlowMotion;
 import dev.isxander.controlify.impl.utils.animation.impl.Animator;
 import net.minecraft.CrashReport;
 import net.minecraft.client.DeltaTracker;
@@ -43,6 +44,7 @@ public abstract class MinecraftMixin {
 
 	@WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V"))
 	private void wrapUpdate(Minecraft instance, boolean advanceGameTime, Operation<Void> original) {
+		RadialSlowMotion.update();
 		Controlify.instance().update(getTickDelta());
 		original.call(instance, advanceGameTime);
 		Controlify.instance().postUpdate(getTickDelta());
@@ -72,7 +74,8 @@ public abstract class MinecraftMixin {
 			)
 	)
 	private void tickAnimator(CallbackInfo ci) {
-		Animator.INSTANCE.tick(getTickDelta());
+		// real time, so interface animations keep their pace when the game's tick rate changes
+		Animator.INSTANCE.tick(getDeltaTracker().getRealtimeDeltaTicks());
 	}
 
 	@Unique private float getTickDelta() {

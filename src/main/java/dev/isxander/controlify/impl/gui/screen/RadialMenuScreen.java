@@ -8,10 +8,10 @@ package dev.isxander.controlify.impl.gui.screen;
 
 import dev.isxander.controlify.api.action.ActionAccessor;
 import dev.isxander.controlify.api.gui.font.ActionGlyphs;
-import dev.isxander.controlify.api.controller.Controller;
 import dev.isxander.controlify.api.screenop.ScreenBehaviour;
 import dev.isxander.controlify.api.screenop.ScreenContext;
 import dev.isxander.controlify.api.screenop.VirtualMouseMode;
+import dev.isxander.controlify.impl.Controlify;
 import dev.isxander.controlify.impl.action.ControlifyActions;
 import dev.isxander.controlify.impl.gui.radial.RadialIcon;
 import dev.isxander.controlify.impl.gui.radial.RadialIconExtractor;
@@ -62,6 +62,7 @@ public class RadialMenuScreen extends Screen {
 	private int selectedButton = -1;
 	private int idleTicks;
 	private final int idleTicksTimeout;
+	private boolean slowsTime;
 
 	/**
 	 * Creates a single-page radial menu. Existing special-purpose radial menus use this path.
@@ -103,6 +104,17 @@ public class RadialMenuScreen extends Screen {
 	@Override
 	protected void init() {
 		buildCurrentPage();
+	}
+
+	/// Makes the game run in slow motion for as long as this menu is open.
+	/// @see dev.isxander.controlify.impl.ingame.RadialSlowMotion
+	public RadialMenuScreen slowTime() {
+		this.slowsTime = true;
+		return this;
+	}
+
+	public boolean slowsTime() {
+		return this.slowsTime;
 	}
 
 	private void buildCurrentPage() {
@@ -380,6 +392,7 @@ public class RadialMenuScreen extends Screen {
 	public static final class Behaviour implements ScreenBehaviour {
 		private final RadialMenuScreen screen;
 		private final ScreenContext<? extends RadialMenuScreen> context;
+		private float pendingTicks;
 
 		public Behaviour(ScreenContext<? extends RadialMenuScreen> context) {
 			this.context = context;
@@ -387,20 +400,32 @@ public class RadialMenuScreen extends Screen {
 			context.virtualMouse().setMode(VirtualMouseMode.DISABLED);
 		}
 
+		/// The menu is polled here, at 20 times a second of real time, rather than in
+		/// the fixed update: that follows the game's tick rate, so a menu that slows
+		/// time would be slowing its own input along with it.
 		@Override
-		public void handleNavigation(@NonNull Controller input, @NonNull Runnable next) {
-			var controller = (ControllerImpl) input;
-			this.screen.onControllerInput(controller);
-			if (MinecraftUtil.getScreen() != this.context.screen()) {
+		public void update(float delta, @NonNull Runnable next) {
+			next.run();
+
+			// at most a few steps a frame, so a hitch does not replay as a burst
+			this.pendingTicks = Math.min(this.pendingTicks + delta, 3f);
+			if (!Controlify.instance().currentInputMode().isController()) {
 				return;
 			}
-			while (ControlifyActions.GUI_NEXT_TAB.on(controller).pulse().consumePulse()) {
-				this.screen.changePage(1);
+			ControllerImpl controller = this.screen.controller;
+			while (this.pendingTicks >= 1f && MinecraftUtil.getScreen() == this.context.screen()) {
+				this.pendingTicks--;
+				this.screen.onControllerInput(controller);
+				if (MinecraftUtil.getScreen() != this.context.screen()) {
+					return;
+				}
+				while (ControlifyActions.GUI_NEXT_TAB.on(controller).pulse().consumePulse()) {
+					this.screen.changePage(1);
+				}
+				while (ControlifyActions.GUI_PREV_TAB.on(controller).pulse().consumePulse()) {
+					this.screen.changePage(-1);
+				}
 			}
-			while (ControlifyActions.GUI_PREV_TAB.on(controller).pulse().consumePulse()) {
-				this.screen.changePage(-1);
-			}
-			next.run();
 		}
 	}
 }
