@@ -96,6 +96,7 @@
     "feature.screenop.impl.sign.AbstractSignEditScreenMixin",
     "feature.screenop.impl.sign.SignEditScreenMixin",
     "feature.settingsbutton.ControlsScreenMixin",
+    "feature.slowmotion.MinecraftServerAccessor",
     "feature.steamdeck.ScreenshotAccessor",
     "feature.ui.AbstractSelectionListAccessor",
     "feature.util.ConnectScreenMixin",

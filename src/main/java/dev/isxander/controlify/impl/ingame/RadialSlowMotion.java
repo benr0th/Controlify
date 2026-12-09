@@ -8,6 +8,7 @@ package dev.isxander.controlify.impl.ingame;
 
 import dev.isxander.controlify.impl.gui.screen.RadialMenuScreen;
 import dev.isxander.controlify.impl.utils.MinecraftUtil;
+import dev.isxander.controlify.mixins.feature.slowmotion.MinecraftServerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.util.Mth;
@@ -85,6 +86,13 @@ public final class RadialSlowMotion {
 
 	private static void send(IntegratedServer server, float rate) {
 		sentRate = rate;
-		server.execute(() -> server.tickRateManager().setTickRate(rate));
+		server.execute(() -> {
+			// A lower tick rate makes the server pull its next autosave forward, and it
+			// never pushes it back, so every use of the menu would bring on an early save.
+			var autosave = (MinecraftServerAccessor) server;
+			int ticksUntilAutosave = autosave.controlify$getTicksUntilAutosave();
+			server.tickRateManager().setTickRate(rate);
+			autosave.controlify$setTicksUntilAutosave(ticksUntilAutosave);
+		});
 	}
 }
