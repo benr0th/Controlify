@@ -84,7 +84,24 @@ resource packs. Each derived fact is a predicate. The player is in the `controli
 <<< @/../../src/example/resources/assets/controlify/controller/contextual/facts/in_game.json
 
 Derived facts can use other facts in their predicates. Controlify works out the order to evaluate them in, and rejects
-facts that depend on themselves.
+facts that depend on each other in a loop.
+
+A fact that is defined again in a higher priority pack replaces the definition below it. To build on that definition
+instead, reference the fact's own ID: there it means the fact's value from the layer below, which is the next lower
+pack's definition, or the [source fact](#source-facts) contributed under that ID when no pack below defines it. This
+adds a mod's block to `controlify:looking_at_interactable_block` without losing Controlify's own value or what other
+mods add:
+
+```json
+{
+  "controlify:looking_at_interactable_block": {
+    "any_of": [
+      "controlify:looking_at_interactable_block",
+      { "slot": "controlify:hit_result", "block": { "blocks": "examplemod:pedestal" } }
+    ]
+  }
+}
+```
 
 ### Source facts
 
@@ -121,13 +138,29 @@ packs. The example shows its horn and boost while the player is in a boat:
 
 | Field | Meaning |
 |---|---|
-| `for` | The action to show, with its current input |
+| `for` | The action to show, with its current input, or a list of actions to show the first one the player can press |
 | `where` | `left` or `right` |
 | `if` | A predicate |
 | `then` | The text, as a string or text component |
 
 Higher-priority resource packs' rules are checked first, then each file's rules in order. For each action and side,
-the first rule that matches wins. Set `"replace": true` in a file to ignore every lower-priority pack's rules:
+the first rule that matches wins. A rule skips actions the player can't press right now, because they're unbound
+or a higher action layer takes every one of their bindings, so it only competes for the action it shows. A rule
+with no such action doesn't apply.
+
+Give `for` a list when several actions do the same thing in a situation. Both sneak actions dismount, so this rule
+shows once, beside whichever the player has bound, preferring the toggle:
+
+```json
+{
+  "for": ["controlify:toggle_sneak", "controlify:sneak"],
+  "where": "left",
+  "if": "controlify:in_vehicle",
+  "then": { "translate": "controlify.guide.ingame.dismount" }
+}
+```
+
+Set `"replace": true` in a file to ignore every lower-priority pack's rules:
 
 ```json
 {
@@ -232,7 +265,7 @@ Facts:
 
 - Movement: `on_ground`, `in_vehicle`, `flying`, `creative_flying`, `elytra_flying`, `can_elytra_fly`,
   `on_climbable`, `on_slow_block`, `in_liquid`, `in_water`, `under_water`, `sneaking`, `sprinting`,
-  `input_moving`, `is_toggle_sneak`, `is_toggle_sprint`
+  `input_moving`
 - Riding: `riding_saddled_horse`, `riding_saddled_equine`, `riding_saddled_camel`, `riding_saddled_nautilus`,
   `riding_happy_ghast`
 - Game mode: `is_spectator`, `is_creative`, `is_survival`, `has_hearts`
@@ -241,7 +274,7 @@ Facts:
   `fishing_hook_cast`
 - Using an item: `use_animation/<animation>` for each use animation, like `use_animation/bow`,
   `use_animation/eat` or `use_animation/spyglass`, true for the animation of the item being used
-- Looking at: `looking_at_entity`, `looking_at_block`, `looking_at_air`, `looking_at_villager`,
+- Looking at: `looking_at_entity`, `looking_at_block`, `looking_at_interactable_block`, `looking_at_air`, `looking_at_villager`,
   `looking_at_merchant`, `looking_at_rideable`, `looking_at_chest_boat`, `looking_at_container_minecart`,
   `looking_at_closed_openable`, `looking_at_open_openable`, `looking_at_container`, `looking_at_button`,
   `looking_at_lever`, `looking_at_bell`, `looking_at_bed`, `looking_at_crafting_table`, `looking_at_furnace`,
@@ -249,6 +282,11 @@ Facts:
   `looking_at_repair_station`, `looking_at_stonecutter`, `looking_at_loom`, `looking_at_cartography_table`
 
 All of them are in the `controlify` namespace.
+
+`looking_at_interactable_block` is true when the block's class has its own use behaviour, which covers
+modded blocks too. It is a guess: the game can't say whether using a block will do anything without
+doing it. It stays true for a block that only reacts in some states or to some items, like an iron door
+or a cauldron, and is false for a block a mod makes usable through an event.
 
 ### Container
 

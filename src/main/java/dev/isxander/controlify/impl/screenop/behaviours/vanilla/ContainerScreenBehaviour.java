@@ -20,6 +20,7 @@ import dev.isxander.controlify.impl.utils.MinecraftUtil;
 import dev.isxander.controlify.mixins.feature.guide.screen.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.ItemSlotMouseAction;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -75,6 +76,11 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 				access.controlify$clickSlot(slot, slot.index, 1, ContainerInput.PICKUP);
 				context.playNavigationHaptic(controller);
 			}
+			if (ControlifyActions.INV_SWAP_OFFHAND.on(controller).pulse().consumeAllPulses()
+					&& screen.getMenu().getCarried().isEmpty()) {
+				access.controlify$clickSlot(slot, slot.index, 40, ContainerInput.SWAP);
+				context.playNavigationHaptic(controller);
+			}
 		} else {
 			context.virtualMouse().emulateClicks(controller);
 		}
@@ -109,12 +115,15 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 		var mouse = context.virtualMouse();
 		guide.update(new ContainerContext(
 				Minecraft.getInstance().player, slot, screen.getMenu().getCarried(),
-				geometry.controlify$invokeHasClickedOutside(mouse.getCurrentX(1f), mouse.getCurrentY(1f),
-						geometry.controlify$getLeftPos(), geometry.controlify$getTopPos()),
+				access.controlify$hasClickedOutside(mouse.getCurrentX(1f), mouse.getCurrentY(1f)),
 				controller
 		));
 		guideRenderer.setGuiScale(settings.screenGuiScale);
-		guideRenderer.extractRenderState(graphics, (int) mouse.getCurrentX(tickDelta), (int) mouse.getCurrentY(tickDelta), tickDelta);
+		//? if >=26.4 {
+		guideRenderer.extractRenderState(graphics);
+		//?} else {
+		//guideRenderer.extractRenderState(graphics, (int) mouse.getCurrentX(tickDelta), (int) mouse.getCurrentY(tickDelta), tickDelta);
+		//?}
 	}
 
 	/// The hovered slot, if it is one of the menu's own.
@@ -124,7 +133,7 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 	/// A stand-in is not in the menu and has no index of its own, so acting on it directly would
 	/// click the menu's first slot. It counts as no slot, which sends a mouse click instead.
 	private @Nullable Slot hoveredMenuSlot() {
-		Slot slot = geometry.controlify$getHoveredSlot();
+		Slot slot = access.controlify$getHoveredSlot();
 		if (slot == null) {
 			return null;
 		}
@@ -144,8 +153,17 @@ public final class ContainerScreenBehaviour implements ScreenBehaviour {
 	}
 
 	public interface Access {
+		@Nullable Slot controlify$getHoveredSlot();
+
+		boolean controlify$hasClickedOutside(double mouseX, double mouseY);
+
 		void controlify$clickSlot(@Nullable Slot slot, int slotId, int button, ContainerInput input);
 
 		boolean controlify$handleItemSlotActions(ControllerImpl controller);
+	}
+
+	/// Implemented on 26.4's `SlotWidget`, which owns each slot's item action.
+	public interface SlotWidgetAccess {
+		ItemSlotMouseAction controlify$getItemSlotMouseAction();
 	}
 }

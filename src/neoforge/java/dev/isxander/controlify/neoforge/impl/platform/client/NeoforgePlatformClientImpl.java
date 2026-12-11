@@ -115,15 +115,25 @@ public class NeoforgePlatformClientImpl implements PlatformClientUtilImpl {
 	@Override
 	public void addHudLayer(Identifier id, HudRenderLayer renderLayer) {
 		getModEventBus().addListener(
-				RegisterGuiLayersEvent.class,
+				//? if >=26.4 {
+				RegisterHudLayersEvent.class,
+				e -> e.registerAboveAll(id, graphics -> renderLayer.render(graphics, graphics.deltaTracker()))
+				//?} else {
+				/*RegisterGuiLayersEvent.class,
 				e -> e.registerAboveAll(id, renderLayer::render)
+				*///?}
 		);
 	}
 
 	@Override
 	public void registerPostScreenRender(ScreenRenderEvent event) {
 		NeoForge.EVENT_BUS.<ScreenEvent.Render.Post>addListener(e -> {
-			event.onRender(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
+			//? if >=26.4 {
+			var graphics = e.getGuiGraphics();
+			event.onRender(e.getScreen(), graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+			//?} else {
+			//event.onRender(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
+			//?}
 		});
 	}
 

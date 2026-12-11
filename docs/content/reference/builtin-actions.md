@@ -28,7 +28,9 @@ keyboard layout [shortcuts](../resource-packs/keyboard-layouts#keys).
 | `controlify:gyro_button` | Gyro Button | `controlify:in_game` |
 | `controlify:jump` | Jump | `controlify:in_game` |
 | `controlify:sprint` | Sprint | `controlify:in_game` |
-| `controlify:sneak` | Sneak | `controlify:in_game` |
+| `controlify:toggle_sprint` | Sprint (Toggle) | `controlify:in_game` |
+| `controlify:sneak` | Sneak (Hold) | `controlify:in_game` |
+| `controlify:toggle_sneak` | Sneak (Toggle) | `controlify:in_game` |
 
 `controlify:gyro_button` only appears in the controls settings for controllers with a gyro.
 
@@ -65,6 +67,7 @@ keyboard layout [shortcuts](../resource-packs/keyboard-layouts#keys).
 | `controlify:inv_select` | Select Item | `controlify:container` |
 | `controlify:inv_quick_move` | Quick Move | `controlify:container` |
 | `controlify:inv_take_half` | Take Half | `controlify:container` |
+| `controlify:inv_swap_offhand` | Swap With Offhand | `controlify:container` |
 | `controlify:drop_inventory` | Drop Item (In Containers) | `controlify:container` |
 
 ## Creative
@@ -108,6 +111,7 @@ keyboard layout [shortcuts](../resource-packs/keyboard-layouts#keys).
 |---|---|---|
 | `controlify:gui_press` | GUI Press | `controlify:regular_screen` |
 | `controlify:gui_back` | GUI Back | `controlify:screen` |
+| `controlify:gui_done` | GUI Done | `controlify:screen` |
 | `controlify:gui_next_tab` | GUI Next Tab | `controlify:screen` |
 | `controlify:gui_prev_tab` | GUI Previous Tab | `controlify:screen` |
 | `controlify:gui_abstract_action_1` | GUI Abstract Action 1 | `controlify:regular_screen` |

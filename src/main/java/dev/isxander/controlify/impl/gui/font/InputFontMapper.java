@@ -101,18 +101,17 @@ public class InputFontMapper implements SimpleControlifyReloadListener<InputFont
 		return mappings.getOrDefault(namespace, defaultFontMap);
 	}
 
-	/// The action's primary binding, as shown in prompts.
+	/// The action's binding as shown in prompts: see {@link ActionImpl#displayedBinding()}.
 	public MutableComponent getComponentFromAction(Identifier namespace, @Nullable Action action) {
-		if (action == null || action.bindings().isEmpty()) {
-			// TODO: implement some sort of "unbound" character
-			return Component.literal("?");
+		// ActionImpl is the only implementation; null means the action doesn't exist for this controller
+		if (action instanceof ActionImpl impl) {
+			Optional<ActionBinding> binding = impl.displayedBinding();
+			if (binding.isPresent()) {
+				return getComponentFromBinding(namespace, binding.get(), impl.activatorConfig().displayGesture(binding.get()));
+			}
 		}
-
-		ActionBinding primary = action.bindings().getFirst();
-		Optional<Gesture> gesture = action instanceof ActionImpl impl
-				? impl.activatorConfig().displayGesture(primary)
-				: Optional.empty();
-		return getComponentFromBinding(namespace, primary, gesture);
+		// TODO: implement some sort of "unbound" character
+		return Component.literal("?");
 	}
 
 	/// The binding's input glyph followed by the badge for {@code gesture}, if it has one.
@@ -126,14 +125,10 @@ public class InputFontMapper implements SimpleControlifyReloadListener<InputFont
 				.orElse(input);
 	}
 
-	/// Whether a badge is drawn for this gesture in the given glyph set.
-	public boolean hasGestureBadge(Identifier namespace, Gesture gesture) {
-		return gestureBadge(getMappings(namespace), gesture).isPresent();
-	}
-
 	/// The glyphs mapped to `controlify:gesture/<name>`. A glyph set positions them itself, usually with
 	/// a negative space so the badge overlaps the input glyph before it.
-	/// Gestures with no mapping, such as a plain press or hold, have no badge.
+	/// Gestures with no mapping have no badge. The default glyph set only maps the long gestures, as
+	/// the others can't share an input with each other, so a plain glyph is never ambiguous.
 	private Optional<MutableComponent> gestureBadge(FontMap fontMap, Gesture gesture) {
 		return findGlyphs(fontMap, CUtil.rl("gesture/" + gesture.getSerializedName()))
 				.map(mapped -> createComponent(mapped.glyphs(), mapped.fontMap()));

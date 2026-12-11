@@ -209,7 +209,7 @@ held check (`digitalNow()`) becomes `latch().isLatchActive()`, and `analogueNow(
 How an action is triggered is now data. Its [activator](actions#activators), in
 `assets/controlify/controller/activators.json`, says which gesture fires it and which channels it drives. The
 v3 builder had no equivalent. An action without an activator can still be bound, but it never fires. The one
-exception is an action that proxies a key mapping, which gets an editable `hold` if you don't give it an
+exception is an action that proxies a key mapping, which gets a `hold` if you don't give it an
 activator.
 
 See [Actions](actions) for the full v4 API.
@@ -337,7 +337,7 @@ a long press:
 
 ```json
 {
-  "mymod:open_backpack": { "type": "pulse", "gesture": "press", "editable": true }
+  "mymod:open_backpack": { "type": "pulse", "gesture": "press" }
 }
 ```
 
@@ -394,8 +394,8 @@ actions in v4, so resource packs and code that use them by ID keep working. See
 The only removed names are the deprecated Java aliases `CYCLE_OPT_FORWARD` and `CYCLE_OPT_BACKWARD` (see the
 table above). Their IDs were never separate.
 
-`controlify:open_chat` no longer drives `options.keyChat`, as it did in v3. In v4, only `controlify:sprint`,
-`controlify:attack` and `controlify:use` proxy key mappings, so their pulses aren't available to read.
+`controlify:open_chat` no longer drives `options.keyChat`, as it did in v3. In v4, only `controlify:attack`
+and `controlify:use` proxy key mappings, so their pulses aren't available to read.
 
 ## Screens
 

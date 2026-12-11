@@ -14,7 +14,6 @@ import net.caffeinemc.mods.sodium.client.gui.ColorTheme;
 import net.caffeinemc.mods.sodium.client.gui.options.control.AbstractOptionList;
 import net.caffeinemc.mods.sodium.client.gui.options.control.ControlElement;
 import net.caffeinemc.mods.sodium.client.util.Dim2i;
-import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.*;
 
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.gui.options.control.SliderControl$SliderControlElement")
@@ -30,7 +29,7 @@ public abstract class SliderControlElementMixin extends ControlElement implement
 	@Override
 	public void controlify$adjustValue(int direction) {
 		var range = this.option.getSteppedValidator();
-		this.option.modifyValue(Mth.clamp(
+		this.option.modifyValue(Math.clamp(
 				this.option.getValidatedValue() + (direction < 0 ? -range.step() : range.step()),
 				range.min(), range.max()
 		));

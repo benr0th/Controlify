@@ -6,10 +6,11 @@
  */
 package dev.isxander.controlify.impl.gui.guide;
 
-import dev.isxander.controlify.api.action.Action;
+import dev.isxander.controlify.api.action.ActionAccessor;
 import dev.isxander.controlify.api.contextual.Context;
 import dev.isxander.controlify.api.contextual.GuideInstance;
-import dev.isxander.controlify.api.gui.font.ActionGlyphs;
+import dev.isxander.controlify.impl.Controlify;
+import dev.isxander.controlify.impl.action.ActionImpl;
 import dev.isxander.controlify.impl.contextual.ContextualDomainImpl;
 import dev.isxander.controlify.impl.contextual.ContextualState;
 import dev.isxander.controlify.impl.contextual.GuideLocation;
@@ -22,9 +23,12 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NonNull;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 public class GuideInstanceImpl<C extends Context> implements GuideInstance<C> {
@@ -49,19 +53,31 @@ public class GuideInstanceImpl<C extends Context> implements GuideInstance<C> {
 	public void update(@NonNull C context) {
 		RuleEngine<GuideRule.Key, GuideRule> ruleEngine = this.ruleEngineSupplier.get();
 		ContextualState state = this.domain.calculateState(context, ruleEngine.factDependencies());
-		List<GuideRule> guides = ruleEngine.evaluate(state, _ -> true, "guide/" + this.domain.id());
+		var controller = (ControllerImpl) context.controller();
+
+		// each rule shows its first action the player can press right now, and competes with other rules for its place;
+		// an unbound action, or one whose every input a higher layer takes, can't be pressed
+		Map<GuideRule, Component> glyphs = new IdentityHashMap<>();
+		Identifier fontNamespace = controller.info().type().id();
+		List<GuideRule> guides = ruleEngine.evaluateKeyed(state, rule -> {
+			for (ActionAccessor accessor : rule.actions()) {
+				if (!(accessor.onOrNull(controller) instanceof ActionImpl action)) {
+					continue;
+				}
+				if (action.firstReachableBinding().isPresent()) {
+					// with a reachable binding, the action's glyph shows that binding
+					glyphs.put(rule, Controlify.instance().inputFontMapper().getComponentFromAction(fontNamespace, action));
+					return rule.keyFor(accessor);
+				}
+			}
+			return null;
+		}, "guide/" + this.domain.id());
 
 		var leftBuilder = new PrecomputedLines.Builder();
 		var rightBuilder = new PrecomputedLines.Builder();
 
-		var controller = (ControllerImpl) context.controller();
-
 		for (GuideRule guide : guides) {
-			Action action = guide.action().onOrNull(controller);
-			if (action == null || action.primaryInput() == null) {
-				// skip this rule if the action is not bound
-				continue;
-			}
+			Component glyph = glyphs.get(guide);
 
 			PrecomputedLines.Builder builder = switch (guide.location()) {
 				case LEFT -> leftBuilder;
@@ -73,9 +89,9 @@ public class GuideInstanceImpl<C extends Context> implements GuideInstance<C> {
 
 			// formulate the text to display
 			Component text = Component.empty()
-					.append(glyphAfter ? guide.text() : ActionGlyphs.action(action.spec().id()))
+					.append(glyphAfter ? guide.text() : glyph)
 					.append(" ")
-					.append(glyphAfter ? ActionGlyphs.action(action.spec().id()) : guide.text());
+					.append(glyphAfter ? glyph : guide.text());
 
 			// precompute the width and height of the text
 			int ruleNameWidth = font.width(guide.text());
@@ -84,7 +100,7 @@ public class GuideInstanceImpl<C extends Context> implements GuideInstance<C> {
 			int backgroundLeft = glyphAfter ? 0 : glyphWidth;
 			int backgroundRight = backgroundLeft + ruleNameWidth;
 
-			int height = ComponentFontHelper.getComponentHeight(font, ActionGlyphs.action(action.spec().id())); // use input glyph height only as it's bound to be the tallest
+			int height = ComponentFontHelper.getComponentHeight(font, glyph); // use input glyph height only as it's bound to be the tallest
 
 			builder.addLine(text, width, height, backgroundLeft, backgroundRight);
 		}

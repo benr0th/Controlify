@@ -7,7 +7,6 @@
 package dev.isxander.controlify.impl.contextual;
 
 import dev.isxander.controlify.api.contextual.*;
-import dev.isxander.controlify.impl.controller.ControllerImpl;
 import dev.isxander.controlify.mixins.feature.guide.ingame.EntityAccessor;
 import dev.isxander.controlify.mixins.feature.guide.ingame.PlayerAccessor;
 import dev.isxander.controlify.impl.utils.CUtil;
@@ -37,6 +36,8 @@ public final class ContextualStateContributors {
 	private static final Identifier FACT_ON_CLIMBABLE = CUtil.rl("on_climbable");
 	/// Standing on a block that slows movement, like soul sand or honey.
 	private static final Identifier FACT_ON_SLOW_BLOCK = CUtil.rl("on_slow_block");
+	/// Looking at a block that has its own use behaviour, like a chest, door or cauldron.
+	private static final Identifier FACT_LOOKING_AT_INTERACTABLE_BLOCK = CUtil.rl("looking_at_interactable_block");
 
 	private static final Identifier SLOT_HOVERING_SLOT = CUtil.rl("hovering_slot");
 	private static final Identifier SLOT_HOLDING_ITEM = CUtil.rl("holding_item");
@@ -58,11 +59,15 @@ public final class ContextualStateContributors {
 	};
 
 	public static final ContextualStateContributor<InGameContext> IN_GAME = (context, sink) -> {
+		boolean lookingAtInteractableBlock = false;
 		switch (context.hitResult()) {
 			case BlockHitResult hitResult when hitResult.getType() == HitResult.Type.BLOCK  -> {
 				sink.contributeBlock(
 						SLOT_HIT_RESULT,
 						new BlockInWorld(context.level(), hitResult.getBlockPos(), false)
+				);
+				lookingAtInteractableBlock = BlockUseBehaviour.hasUseBehaviour(
+						context.level().getBlockState(hitResult.getBlockPos()).getBlock()
 				);
 			}
 			case EntityHitResult hitResult -> {
@@ -73,6 +78,7 @@ public final class ContextualStateContributors {
 			}
 			default -> {}
 		}
+		sink.contributeFact(FACT_LOOKING_AT_INTERACTABLE_BLOCK, lookingAtInteractableBlock);
 
 		sink.contributeEntity(SLOT_SELF, context.player());
 
@@ -111,14 +117,6 @@ public final class ContextualStateContributors {
 				context.player().isUnderWater()
 		);
 
-		sink.contributeFact(
-				CUtil.rl("is_toggle_sneak"),
-				((ControllerImpl) context.controller()).settings().generic.toggleSneak
-		);
-		sink.contributeFact(
-				CUtil.rl("is_toggle_sprint"),
-				((ControllerImpl) context.controller()).settings().generic.toggleSprint
-		);
 		sink.contributeFact(
 				CUtil.rl("input_moving"),
 				!context.player().input.getMoveVector().equals(Vec2.ZERO)

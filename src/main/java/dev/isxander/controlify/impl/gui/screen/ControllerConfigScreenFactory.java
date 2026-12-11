@@ -12,6 +12,7 @@ import dev.isxander.controlify.impl.action.proxy.ActionProxyManagerImpl;
 import dev.isxander.controlify.impl.action.proxy.ScreenKeyEmulator;
 import net.minecraft.client.KeyMapping;
 import dev.isxander.controlify.api.action.Action;
+import dev.isxander.controlify.api.action.ActionAccessor;
 import dev.isxander.controlify.api.contextual.GuideVerbosity;
 import dev.isxander.controlify.api.feedback.FeedbackEffect;
 import dev.isxander.controlify.impl.Controlify;
@@ -76,6 +77,7 @@ public class ControllerConfigScreenFactory {
 	private static final ValueFormatter<Integer> millisFormatter = v -> Component.literal(v + "ms");
 
 	private final List<Option<?>> newOptions = new ArrayList<>();
+	private BindingOptions bindingOptions;
 
 	public static Screen generateConfigScreen(
 			Screen parent,
@@ -97,12 +99,15 @@ public class ControllerConfigScreenFactory {
 			Optional<ControllerImpl> controller
 	) {
 		String initialControllerUid = settings.controllerUid;
+		this.bindingOptions = new BindingOptions(settings, controller);
 		var aimingCategory = createAimingCategory(settings, defaults, controller);
 		var bindsCategory = makeBindsCategory(settings, defaults, controller);
 		var interfaceCategory = createInterfaceCategory(settings, defaults, controller);
 		var feedbackCategory = createFeedbackCategory(settings, defaults, controller);
 		var hardwareCategory = createHardwareCategory(settings, defaults, controller);
 		var generalCategory = createGeneralCategory(settings, defaults, controller); // must be last for new options
+		// every category may hold binding options, so conflicts are found once they all exist
+		this.bindingOptions.updateConflicts();
 
 		var yacl = YetAnotherConfigLib.createBuilder()
 				.title(Component.literal("Controlify"))
@@ -365,37 +370,20 @@ public class ControllerConfigScreenFactory {
 			ProfileSettings defaults,
 			Optional<ControllerImpl> controller
 	) {
-		if (controller.isEmpty()) {
-			return Optional.empty();
-		}
-
-		ValueFormatter<Boolean> holdToggleFormatter = v -> Component.translatable("controlify.gui.format.hold_toggle." + (v ? "toggle" : "hold"));
-
 		GenericControllerSettings config = settings.generic;
 		GenericControllerSettings def = defaults.generic;
 
-		return Optional.of(OptionGroup.createBuilder()
-				.name(Component.translatable("controlify.gui.config.group.gameplay"))
-				.option(Option.<Boolean>createBuilder()
-						.name(Component.translatable("controlify.gui.toggle_sprint"))
-						.description(OptionDescription.createBuilder()
-								.text(Component.translatable("controlify.gui.toggle_sprint.tooltip"))
-								.build())
-						.binding(def.toggleSprint, () -> config.toggleSprint, v -> config.toggleSprint = v)
-						.controller(opt -> BooleanControllerBuilder.create(opt)
-								.formatValue(holdToggleFormatter)
-								.coloured(false))
-						.build())
-				.option(Option.<Boolean>createBuilder()
-						.name(Component.translatable("controlify.gui.toggle_sneak"))
-						.description(OptionDescription.createBuilder()
-								.text(Component.translatable("controlify.gui.toggle_sneak.tooltip"))
-								.build())
-						.binding(def.toggleSneak, () -> config.toggleSneak, v -> config.toggleSneak = v)
-						.controller(opt -> BooleanControllerBuilder.create(opt)
-								.formatValue(holdToggleFormatter)
-								.coloured(false))
-						.build())
+		var group = OptionGroup.createBuilder()
+				.name(Component.translatable("controlify.gui.config.group.gameplay"));
+		// bind the hold action, the toggle action, or both
+		for (ActionAccessor action : List.of(
+				ControlifyActions.TOGGLE_SPRINT, ControlifyActions.SPRINT,
+				ControlifyActions.TOGGLE_SNEAK, ControlifyActions.SNEAK
+		)) {
+			this.bindingOptions.option(action).ifPresent(group::option);
+		}
+
+		return Optional.of(group
 				.option(Option.<Boolean>createBuilder()
 						.name(Component.translatable("controlify.gui.auto_jump"))
 						.description(OptionDescription.createBuilder()
@@ -872,6 +860,8 @@ public class ControllerConfigScreenFactory {
 				.controller(opt -> EnumControllerBuilder.create(opt).enumClass(GyroActivation.class))
 				.available(gyro.enabled)
 				.build()));
+		// not a dependent: an unavailable binding option would discard edits made in the bindings tab
+		this.bindingOptions.option(ControlifyActions.GYRO_BUTTON).ifPresent(activationGroup::option);
 		activationGroup.option(dependent(dependents, Option.<Boolean>createBuilder()
 				.name(Component.translatable("controlify.gui.gyro_active_while_aiming"))
 				.description(OptionDescription.of(Component.translatable("controlify.gui.gyro_active_while_aiming.tooltip")))
@@ -1100,8 +1090,6 @@ public class ControllerConfigScreenFactory {
 		InputSettings.RadialMenuSettings radialConfig = settings.input.radialMenu;
 		InputSettings.RadialMenuSettings radialDef = defaults.input.radialMenu;
 
-		List<OptionActionPair> optionActions = new ArrayList<>();
-
 		category
 				.optionIf(controller.isPresent(), ButtonOption.createBuilder()
 						.name(Component.translatable("controlify.gui.radial_menu").withStyle(ChatFormatting.GOLD))
@@ -1125,83 +1113,26 @@ public class ControllerConfigScreenFactory {
 								.range(2, 40).step(1).formatValue(ticksToMillisFormatter))
 						.build());
 
-		Collection<Action> allActions = controller
-				.<Collection<Action>>map(c -> c.input().getAllActions().stream()
-						.filter(action -> action.spec().shouldExpose().test(c))
-						.map(action -> (Action) action).toList())
-				.orElseGet(() -> ActionSpecRegistryImpl.INSTANCE.getActionSpecs().stream()
-						.map(spec -> {
-							List<ActionBinding> defaultBindings = Controlify.instance().defaultBindManager()
-									.getDefaultBindProvider(ControllerType.DEFAULT.id()).getDefaultBindings(spec.id());
-							var action = new ActionImpl(
-									spec,
-									settings.input.bindings.resolve(spec.id(), defaultBindings), defaultBindings,
-									Controlify.instance().activatorConfigManager().getConfig(spec.id()),
-									new ActionDispatcher()
-							);
-							action.reset();
-							return (Action) action;
-						}).toList());
-
-		groupActions(allActions).forEach((categoryName, bindGroup) -> {
+		groupActions(this.bindingOptions.actions()).forEach((categoryName, bindGroup) -> {
 			var controlsGroup = OptionGroup.createBuilder()
 					.name(categoryName);
 
-			for (Action action : bindGroup) {
-				Option<List<ActionBinding>> built = createActionOpt(action, settings, controller.orElse(null))
-						.addListener((opt, val) -> updateConflictingActions(optionActions))
-						.build();
-				optionActions.add(new OptionActionPair(built, (ActionImpl) action));
-				controlsGroup.option(built);
+			for (ActionImpl action : bindGroup) {
+				controlsGroup.option(this.bindingOptions.option(action));
 			}
 
 			category.group(controlsGroup.build());
 		});
-		updateConflictingActions(optionActions);
 
 		category.option(ButtonOption.createBuilder()
 				.name(Component.translatable("controlify.gui.reset_all_binds"))
 				.description(OptionDescription.createBuilder()
 						.text(Component.translatable("controlify.gui.reset_all_binds.tooltip"))
 						.build())
-				.action((screen, opt) -> {
-					for (OptionActionPair pair : optionActions) {
-						pair.option().requestSet(pair.action().defaultBindings());
-					}
-				})
+				.action((screen, opt) -> this.bindingOptions.resetAll())
 				.build());
 
 		return Optional.of(category.build());
-	}
-
-	private void updateConflictingActions(List<OptionActionPair> all) {
-		Map<Identifier, OptionActionPair> byAction = new HashMap<>();
-		List<BindingConflicts.Entry> entries = new ArrayList<>();
-		for (OptionActionPair pair : all) {
-			byAction.put(pair.action().spec().id(), pair);
-			entries.add(new BindingConflicts.Entry(pair.action().spec().id(), pair.action().spec().layers(),
-					pair.option().pendingValue(), pair.action().activatorConfig()));
-		}
-
-		Map<OptionActionPair, BindingConflicts.Kind[]> worst = new HashMap<>();
-		Map<OptionActionPair, List<BindingConflicts.Conflict>> byPair = new HashMap<>();
-		for (BindingConflicts.Conflict conflict : BindingConflicts.find(entries, ActionLayerRegistryImpl.INSTANCE.getOrderedContexts())) {
-			OptionActionPair pair = byAction.get(conflict.action());
-			byPair.computeIfAbsent(pair, _ -> new ArrayList<>()).add(conflict);
-			if (conflict.bindingIndex() < BindController.SLOTS) {
-				var kinds = worst.computeIfAbsent(pair, _ -> new BindingConflicts.Kind[BindController.SLOTS]);
-				BindingConflicts.Kind current = kinds[conflict.bindingIndex()];
-				// Kinds are declared most severe first.
-				if (current == null || conflict.kind().ordinal() < current.ordinal()) {
-					kinds[conflict.bindingIndex()] = conflict.kind();
-				}
-			}
-		}
-		for (OptionActionPair pair : all) {
-			((BindController) pair.option().controller()).setConflicts(
-					worst.getOrDefault(pair, new BindingConflicts.Kind[BindController.SLOTS]),
-					describeBindings(pair, byPair.getOrDefault(pair, List.of()), byAction));
-		}
 	}
 
 	/// One heading per binding, naming its gesture, followed by each of its conflicts, most severe first.
@@ -1218,9 +1149,8 @@ public class ControllerConfigScreenFactory {
 					.toList();
 			ActionBinding binding = bindings.get(index);
 			MutableComponent described = Component.empty().append(bindingGlyph(pair, binding));
-			// Spelling the gesture out beside its badge teaches what each badge means.
+			// Most gestures have no badge, so this is the only place that tells them apart.
 			pair.action().activatorConfig().displayGesture(binding)
-					.filter(gesture -> Controlify.instance().inputFontMapper().hasGestureBadge(fontNamespace(pair), gesture))
 					.ifPresent(gesture -> described.append(" ").append(
 							Component.translatable("controlify.gesture." + gesture.getSerializedName())
 									.withStyle(ChatFormatting.GRAY)));
@@ -1256,12 +1186,12 @@ public class ControllerConfigScreenFactory {
 		return Component.translatable(key, other.action().spec().name(), otherBinding).withStyle(colour);
 	}
 
-	private static Map<Component, List<Action>> groupActions(Collection<Action> bindings) {
+	private static Map<Component, List<ActionImpl>> groupActions(Collection<ActionImpl> bindings) {
 		return bindings.stream()
 				.collect(Collectors.groupingBy(a -> a.spec().category(), LinkedHashMap::new, Collectors.toList()));
 	}
 
-	private Option.Builder<List<ActionBinding>> createActionOpt(Action action, ProfileSettings settings, @Nullable ControllerImpl controller) {
+	private Option.Builder<List<ActionBinding>> createActionOpt(Action action, StateManager<List<ActionBinding>> state, @Nullable ControllerImpl controller) {
 		Identifier fontNamespace = controller == null
 				? ControllerType.DEFAULT.id()
 				: controller.info().type().id();
@@ -1309,15 +1239,7 @@ public class ControllerConfigScreenFactory {
 		return Option.<List<ActionBinding>>createBuilder()
 				.name(action.spec().name())
 				.description(description.build())
-				.binding(action.defaultBindings(), action::bindings, bindings -> {
-					action.setBindings(bindings);
-					// when keepDefaultBindings is off, default-equal bindings are not stored so later default changes apply
-					if (!settings.input.keepDefaultBindings && bindings.equals(action.defaultBindings())) {
-						settings.input.bindings.bindings.remove(action.spec().id());
-					} else {
-						settings.input.bindings.bindings.put(action.spec().id(), bindings);
-					}
-				})
+				.stateManager(state)
 				.customController(opt -> {
 					optionRef.set(opt);
 					var created = new BindController(opt, controller, activator);
@@ -1335,5 +1257,118 @@ public class ControllerConfigScreenFactory {
 	}
 
 	private record OptionActionPair(Option<List<ActionBinding>> option, ActionImpl action) {
+	}
+
+	/// Binding options for every action, so an action can be bound from any category, not only the bindings one.
+	///
+	/// All options for one action share a single [StateManager]: a change in one shows in the others straight away,
+	/// and the first to apply on save syncs the rest, so the binding is only written once.
+	/// Never make one of these options unavailable: YACL syncs the state of an unavailable option,
+	/// which would discard changes made through the action's other options.
+	private final class BindingOptions {
+		private final ProfileSettings settings;
+		private final @Nullable ControllerImpl controller;
+		private final Map<Identifier, ActionImpl> actions = new LinkedHashMap<>();
+		private final Map<Identifier, StateManager<List<ActionBinding>>> states = new HashMap<>();
+		private final List<OptionActionPair> options = new ArrayList<>();
+
+		BindingOptions(ProfileSettings settings, Optional<ControllerImpl> controller) {
+			this.settings = settings;
+			this.controller = controller.orElse(null);
+
+			Collection<ActionImpl> all = controller
+					.map(c -> c.input().getAllActions().stream()
+							.filter(action -> action.spec().shouldExpose().test(c))
+							.toList())
+					.orElseGet(() -> ActionSpecRegistryImpl.INSTANCE.getActionSpecs().stream()
+							.map(spec -> {
+								List<ActionBinding> defaultBindings = Controlify.instance().defaultBindManager()
+										.getDefaultBindProvider(ControllerType.DEFAULT.id()).getDefaultBindings(spec.id());
+								var action = new ActionImpl(
+										spec,
+										settings.input.bindings.resolve(spec.id(), defaultBindings), defaultBindings,
+										Controlify.instance().activatorConfigManager().getConfig(spec.id()),
+										new ActionDispatcher()
+								);
+								action.reset();
+								return action;
+							}).toList());
+			for (ActionImpl action : all) {
+				this.actions.put(action.spec().id(), action);
+			}
+		}
+
+		/// Every action that can be bound, in registration order.
+		Collection<ActionImpl> actions() {
+			return this.actions.values();
+		}
+
+		/// A new option for the action, or empty if it isn't exposed for this controller.
+		Optional<Option<List<ActionBinding>>> option(ActionAccessor accessor) {
+			return Optional.ofNullable(this.actions.get(accessor.actionId())).map(this::option);
+		}
+
+		Option<List<ActionBinding>> option(ActionImpl action) {
+			Option<List<ActionBinding>> option = createActionOpt(action, this.state(action), this.controller)
+					.addListener((opt, val) -> this.updateConflicts())
+					.build();
+			this.options.add(new OptionActionPair(option, action));
+			return option;
+		}
+
+		void resetAll() {
+			for (ActionImpl action : this.actions.values()) {
+				this.state(action).set(action.defaultBindings());
+			}
+		}
+
+		private StateManager<List<ActionBinding>> state(ActionImpl action) {
+			return this.states.computeIfAbsent(action.spec().id(), _ -> StateManager.createSimple(
+					action.defaultBindings(),
+					action::bindings,
+					bindings -> {
+						action.setBindings(bindings);
+						// when keepDefaultBindings is off, default-equal bindings are not stored so later default changes apply
+						if (!this.settings.input.keepDefaultBindings && bindings.equals(action.defaultBindings())) {
+							this.settings.input.bindings.bindings.remove(action.spec().id());
+						} else {
+							this.settings.input.bindings.bindings.put(action.spec().id(), bindings);
+						}
+					}
+			));
+		}
+
+		void updateConflicts() {
+			// one entry per action, however many options show it
+			Map<Identifier, OptionActionPair> byAction = new LinkedHashMap<>();
+			for (OptionActionPair pair : this.options) {
+				byAction.putIfAbsent(pair.action().spec().id(), pair);
+			}
+			List<BindingConflicts.Entry> entries = new ArrayList<>();
+			for (OptionActionPair pair : byAction.values()) {
+				entries.add(new BindingConflicts.Entry(pair.action().spec().id(), pair.action().spec().layers(),
+						pair.option().pendingValue(), pair.action().activatorConfig()));
+			}
+
+			Map<Identifier, BindingConflicts.Kind[]> worst = new HashMap<>();
+			Map<Identifier, List<BindingConflicts.Conflict>> byId = new HashMap<>();
+			for (BindingConflicts.Conflict conflict : BindingConflicts.find(entries, ActionLayerRegistryImpl.INSTANCE.getOrderedContexts())) {
+				byId.computeIfAbsent(conflict.action(), _ -> new ArrayList<>()).add(conflict);
+				if (conflict.bindingIndex() < BindController.SLOTS) {
+					var kinds = worst.computeIfAbsent(conflict.action(), _ -> new BindingConflicts.Kind[BindController.SLOTS]);
+					BindingConflicts.Kind current = kinds[conflict.bindingIndex()];
+					// Kinds are declared most severe first.
+					if (current == null || conflict.kind().ordinal() < current.ordinal()) {
+						kinds[conflict.bindingIndex()] = conflict.kind();
+					}
+				}
+			}
+			for (OptionActionPair pair : this.options) {
+				Identifier id = pair.action().spec().id();
+				((BindController) pair.option().controller()).setConflicts(
+						worst.getOrDefault(id, new BindingConflicts.Kind[BindController.SLOTS]),
+						describeBindings(pair, byId.getOrDefault(id, List.of()), byAction));
+			}
+		}
 	}
 }
